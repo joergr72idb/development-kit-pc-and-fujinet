@@ -1,0 +1,51 @@
+# PC kit: Open Watcom C for DOS (8086, small model) + fujinet-lib for MS-DOS, an IBM AT in 86Box,
+# FujiNet-PC on its COM1.
+#
+#   tools/setup-linux.sh                 builds the tools into opt/ (once)
+#   make                                 the samples: build/samples.img (HELLO.EXE, NETTEST.EXE)
+#   make run                             the AT in a window, samples disk in B:
+#   make run DISK=/path/to/disk.img      another program disk in B: (1.2 MB image)
+#   make shot KEYS='type hello\n; step 3000'   headless, last screen -> build/shot.png + shot.txt
+#   make echo                            a TCP echo server on 127.0.0.1:6800 for NETTEST
+
+WATCOM := $(CURDIR)/opt/watcom
+FNLIB  := $(CURDIR)/opt/fujinet-lib
+export WATCOM
+export INCLUDE := $(WATCOM)/h
+export EDPATH := $(WATCOM)/eddat
+export PATH := $(WATCOM)/binl64:$(PATH)
+
+CFLAGS := -q -0 -bt=dos -ms -ox -s -I$(FNLIB)/include
+DISK   ?= $(CURDIR)/build/samples.img
+KEYS   ?=
+
+.PHONY: all run shot echo clean
+
+all: build/samples.img
+
+# one program per C file: samples/hello.c -> build/samples/HELLO.EXE
+build/samples/%.obj: samples/%.c
+	@mkdir -p build/samples
+	wcc $(CFLAGS) -fo=$@ $<
+
+build/samples/HELLO.EXE: build/samples/hello.obj
+build/samples/NETTEST.EXE: build/samples/nettest.obj
+build/samples/HELLO.EXE build/samples/NETTEST.EXE:
+	wlink OPTION quiet SYSTEM dos NAME $@ FILE $< LIBRARY $(FNLIB)/libfujinet.msdos.a
+
+build/samples.img: build/samples/HELLO.EXE build/samples/NETTEST.EXE
+	rm -f $@
+	mformat -C -f 1200 -v SAMPLES -i $@ ::
+	mcopy -i $@ $^ ::/
+
+run: $(if $(filter $(CURDIR)/build/samples.img,$(DISK)),build/samples.img)
+	tools/at.sh run $(DISK)
+
+shot: $(if $(filter $(CURDIR)/build/samples.img,$(DISK)),build/samples.img)
+	tools/at.sh shot $(DISK) '$(KEYS)'
+
+echo:
+	python3 tools/echo.py 6800
+
+clean:
+	rm -rf build/samples build/samples.img build/vm build/shot.png build/shot.txt

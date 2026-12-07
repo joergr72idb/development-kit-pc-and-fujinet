@@ -1,0 +1,73 @@
+#!/bin/sh
+# Starts the IBM AT (86Box: 286 at 8 MHz, IBM BIOS 1985, CGA, two 1.2 MB drives) with FujiNet-PC
+# on COM1. A: is FreeDOS with FUJINET.SYS, B: the program disk.
+#
+#   tools/at.sh run  [DISK]           the AT in a window; ends when the window is closed
+#   tools/at.sh shot [DISK] [KEYS]    headless: boot, type KEYS, last screen -> build/shot.png + .txt
+#
+# DISK: a 1.2 MB image for B: (default build/samples.img). If it has AUTORUN.BAT, it starts by
+# itself. KEYS: commands for tools/at.py, separated by ';' (e.g. 'type hello\n; step 3000').
+# FujiNet-PC (opt/fujinet-pc, BoIP on 127.0.0.1:1987, web page http://127.0.0.1:8012) is started
+# here if it is not running yet, and stopped again at the end.
+set -e
+
+K="$(cd "$(dirname "$0")/.." && pwd)"
+OPT="$K/opt"; VM="$K/build/vm"; S="$VM/at.sock"
+MODE="${1:-run}"; DISK="${2:-$K/build/samples.img}"; KEYS="${3:-}"
+BPS="${BPS:-115200}"
+[ -f "$DISK" ] || { echo "no disk image: $DISK (make first)"; exit 1; }
+mkdir -p "$VM/nvr" "$K/build/logs"
+
+# A: FreeDOS's boot floppy without its installer, with our CONFIG/AUTOEXEC and FUJINET.SYS
+cp "$OPT/freedos/boot120.img" "$VM/boot.img"
+mdel -i "$VM/boot.img" ::/FDAUTO.BAT ::/SETUP.BAT 2>/dev/null || true
+sed "s/@BPS@/$BPS/" "$K/dos/fdconfig.sys" > "$VM/fdconfig.sys"
+mcopy -o -i "$VM/boot.img" "$VM/fdconfig.sys" ::/FDCONFIG.SYS
+mcopy -o -i "$VM/boot.img" "$K/dos/autoexec.bat" ::/AUTOEXEC.BAT
+mcopy -o -i "$VM/boot.img" "$OPT/fujinet-dos/fujinet.sys" ::/FUJINET.SYS
+# B: a copy, so the emulator never writes into the build's image
+cp "$DISK" "$VM/disk.img"
+# 86Box writes its config back when it ends: start from the kit's copy every time
+cp "$K/dos/86box.cfg" "$VM/86box.cfg"
+# the CMOS settings IBM's SETUP disk would make (drives, CGA, memory)
+python3 "$K/tools/at_cmos.py" "$VM/nvr/ibm5170_111585.nvr"
+
+# FujiNet-PC, unless one is already listening
+FNPID=""
+if ! ss -ltn | grep -q '127.0.0.1:1987 '; then
+    ( cd "$OPT/fujinet-pc" && exec ./fujinet -u http://127.0.0.1:8012 -c fnconfig.ini ) \
+        > "$K/build/logs/fujinet-pc-run.log" 2>&1 &
+    FNPID=$!
+    for i in 1 2 3 4 5 6 7 8 9 10; do ss -ltn | grep -q '127.0.0.1:1987 ' && break; sleep 0.5; done
+fi
+stop_fn() { [ -n "$FNPID" ] && kill "$FNPID" 2>/dev/null; true; }
+trap stop_fn EXIT INT TERM
+
+rm -f "$S"
+BOX="$OPT/86box/bin/86Box -N -R $OPT/86box/roms -P $VM --automation unix:$S $VM/86box.cfg"
+case "$MODE" in
+run)
+    echo "IBM AT starts (FreeDOS boots in about a minute, like the real one)"
+    ( cd "$VM" && $BOX ) > "$K/build/logs/86box-run.log" 2>&1
+    ;;
+shot)
+    ( cd "$VM" && SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy exec $BOX ) \
+        > "$K/build/logs/86box-shot.log" 2>&1 &
+    for i in $(seq 40); do [ -S "$S" ] && break; sleep 0.5; done
+    # one connection for everything: boot, KEYS (split at ';'), the picture, the text
+    OLDIFS=$IFS; IFS=';'; set -- $KEYS; IFS=$OLDIFS
+    n=$#
+    set -- "$@" 'until 180000 B:\>'
+    while [ $n -gt 0 ]; do                     # move the boot wait to the front
+        c=$(printf '%s' "$1" | sed 's/^ *//; s/ *$//'); shift; n=$((n - 1))
+        [ -n "$c" ] && set -- "$@" "$c"
+    done
+    set -- "$@" "screenshot $K/build/shot.png" screen
+    python3 "$K/tools/at.py" "$S" "$@" | sed -n '/^{/!p' > "$K/build/shot.txt"
+    python3 "$K/tools/at.py" "$S" quit > /dev/null 2>&1 || true
+    sleep 1
+    echo "build/shot.png, build/shot.txt"
+    ;;
+*)
+    echo "usage: tools/at.sh run|shot [DISK] [KEYS]"; exit 1 ;;
+esac
