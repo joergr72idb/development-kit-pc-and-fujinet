@@ -50,7 +50,7 @@ watcom_env() {
 }
 
 prereqs() {
-    apt_need build-essential git curl unzip mtools cmake ninja-build pkg-config python3 \
+    apt_need build-essential git curl unzip mtools cmake ninja-build pkg-config python3 python-is-python3 \
              libsdl3-dev libfreetype-dev libpng-dev libopenal-dev libsndfile1-dev libslirp-dev \
              libserialport-dev libevdev-dev libxkbcommon-dev
 }

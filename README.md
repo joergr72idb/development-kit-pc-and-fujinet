@@ -21,7 +21,7 @@ its CONFIG.SYS, B: the program disk. It boots in about a minute of real time, li
 ## Setup (Debian/Ubuntu)
 
 ```sh
-sudo apt install build-essential git curl unzip mtools cmake ninja-build pkg-config python3 \
+sudo apt install build-essential git curl unzip mtools cmake ninja-build pkg-config python3 python-is-python3 \
      libsdl3-dev libfreetype-dev libpng-dev libopenal-dev libsndfile1-dev libslirp-dev \
      libserialport-dev libevdev-dev libxkbcommon-dev
 tools/setup-linux.sh
