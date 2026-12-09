@@ -108,13 +108,16 @@ build_fujinet_pc() {  # FujiNet-PC, RS232 build: the FujiNet in the emulator, Bo
     ls "$OPT/fujinet-pc/fujinet"
 }
 
-build_86box() {  # 86Box (FujiNet's version: a 'fujinet' serial device), no Qt, automation socket
+build_86box() {  # 86Box (FujiNet's version: a 'fujinet' serial device), no Qt, automation socket,
+                 # GDB stub for make mcp (patched: 127.0.0.1 only, starts running, port 12345)
     step 86box 86box
     checkout FujiNetWIFI/86Box 86box "$BOX_REV"
+    git -C "$SRC/86box" checkout -q -- src/gdbstub.c
+    git -C "$SRC/86box" apply "$K/tools/patches/86box-gdbstub-kit.patch"
     rm -rf "$K/build/86box"
     ( cmake -S "$SRC/86box" -B "$K/build/86box" -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELEASE=ON \
         -DQT=OFF -DOPENAL=ON -DRTMIDI=OFF -DFLUIDSYNTH=OFF -DMUNT=OFF -DSOUNDCANVAS=OFF \
-        -DDISCORD=OFF -DAUTOMATION=ON && ninja -C "$K/build/86box" -j"$JOBS" ) >"$LOG/86box.log" 2>&1
+        -DDISCORD=OFF -DAUTOMATION=ON -DGDBSTUB=ON && ninja -C "$K/build/86box" -j"$JOBS" ) >"$LOG/86box.log" 2>&1
     mkdir -p "$OPT/86box/bin"
     cp "$K/build/86box/src/86Box" "$OPT/86box/bin/"
     ls "$OPT/86box/bin/86Box"

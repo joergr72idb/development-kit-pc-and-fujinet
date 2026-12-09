@@ -7,6 +7,9 @@
 #   make run DISK=/path/to/disk.img      another program disk in B: (1.2 MB image)
 #   make shot KEYS='type hello\n; step 3000'   headless, last screen -> build/shot.png + shot.txt
 #   make echo                            a TCP echo server on 127.0.0.1:6800 for NETTEST
+#   make mcp                             the AT in a window for an AI agent: tools/at_mcp.py (MCP,
+#                                        from .mcp.json) drives it - keys, screen, memory, breakpoints
+#                                        (GDB stub on 127.0.0.1:12345). MCP_HIDDEN=1: no window
 
 WATCOM := $(CURDIR)/opt/watcom
 FNLIB  := $(CURDIR)/opt/fujinet-lib
@@ -19,7 +22,7 @@ CFLAGS := -q -0 -bt=dos -ms -ox -s -I$(FNLIB)/include
 DISK   ?= $(CURDIR)/build/samples.img
 KEYS   ?=
 
-.PHONY: all run shot echo clean
+.PHONY: all run shot echo mcp clean
 
 all: build/samples.img
 
@@ -31,7 +34,7 @@ build/samples/%.obj: samples/%.c
 build/samples/HELLO.EXE: build/samples/hello.obj
 build/samples/NETTEST.EXE: build/samples/nettest.obj
 build/samples/HELLO.EXE build/samples/NETTEST.EXE:
-	wlink OPTION quiet SYSTEM dos NAME $@ FILE $< LIBRARY $(FNLIB)/libfujinet.msdos.a
+	wlink OPTION quiet OPTION map=$(@:.EXE=.map) SYSTEM dos NAME $@ FILE $< LIBRARY $(FNLIB)/libfujinet.msdos.a
 
 build/samples.img: build/samples/HELLO.EXE build/samples/NETTEST.EXE
 	rm -f $@
@@ -43,6 +46,11 @@ run: $(if $(filter $(CURDIR)/build/samples.img,$(DISK)),build/samples.img)
 
 shot: $(if $(filter $(CURDIR)/build/samples.img,$(DISK)),build/samples.img)
 	tools/at.sh shot $(DISK) '$(KEYS)'
+
+# the map (build/samples/NAME.map) gives the MCP server the C names; it does not change the EXE
+MCP_HIDDEN ?=
+mcp: $(if $(filter $(CURDIR)/build/samples.img,$(DISK)),build/samples.img)
+	MCP_HIDDEN=$(MCP_HIDDEN) tools/at.sh mcp $(DISK)
 
 echo:
 	python3 tools/echo.py 6800

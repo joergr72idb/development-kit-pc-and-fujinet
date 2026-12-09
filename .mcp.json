@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "pc-at": {
+      "type": "stdio",
+      "command": "python3",
+      "args": ["tools/at_mcp.py"]
+    }
+  }
+}

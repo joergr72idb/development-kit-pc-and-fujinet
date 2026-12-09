@@ -1,0 +1,23 @@
+diff --git a/src/gdbstub.c b/src/gdbstub.c
+index b1452f7..35fb3dd 100644
+--- a/src/gdbstub.c
++++ b/src/gdbstub.c
+@@ -1952,7 +1952,7 @@ gdbstub_init(void)
+     int                port      = gdbstub_port;
+     struct sockaddr_in bind_addr = {
+         .sin_family = AF_INET,
+-        .sin_addr   = { .s_addr = INADDR_ANY },
++        .sin_addr   = { .s_addr = htonl(INADDR_LOOPBACK) }, /* kit: this computer only */
+         .sin_port   = htons(port)
+     };
+     if (bind(gdbstub_socket, (struct sockaddr *) &bind_addr, sizeof(bind_addr)) == -1) {
+@@ -1977,8 +1977,7 @@ gdbstub_init(void)
+     pclog("GDB Stub: Listening on port %d\n", port);
+     thread_create(gdbstub_server_thread, NULL);
+ 
+-    /* Start the CPU paused. */
+-    gdbstub_step = GDBSTUB_BREAK;
++    /* kit: start the CPU running (make run/shot must boot); a GDB client pauses it on connecting */
+ }
+ 
+ void

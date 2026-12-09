@@ -14,7 +14,7 @@ Toolchain only - real programs live in their own project folders and point to th
   hello.c checks the vector with `FP_SEG < 0xA000` (the BIOS points unused vectors at its dummy).
 - FujiNet-PC `build.sh` fails in a unit test with GCC 15 (-Werror): build `--target fujinet` then
   `--target dist`. fnconfig.ini [BOIP] enabled=1, 127.0.0.1:1987.
-- 86Box from FujiNetWIFI/86Box `feat/fujinet`, `-DQT=OFF -DAUTOMATION=ON -DOPENAL=ON` (no FAudio).
+- 86Box from FujiNetWIFI/86Box `feat/fujinet`, `-DQT=OFF -DAUTOMATION=ON -DGDBSTUB=ON -DOPENAL=ON` (no FAudio).
   Without Qt it is an SDL window (scale/force_43 in dos/86box.cfg).
 - 86Box rewrites its cfg on quit (mem_size became 512 = no start): tools/at.sh copies
   dos/86box.cfg every time. Empty CMOS = error 161 and 40 columns: tools/at_cmos.py writes it.
@@ -25,3 +25,18 @@ Toolchain only - real programs live in their own project folders and point to th
 - 86Box ROMs (ibmat 15NOV85 U27/U47, video/mda/mda.rom) come from 86Box/roms raw URLs and are
   never in git.
 - FujiNet sets the DOS time from FujiNet-PC: in UTC.
+- **MCP (2026-12-09):** tools/at_mcp.py (stdio, stdlib only, `.mcp.json` name `pc-at`), `make mcp`
+  (= at.sh mcp). 86Box has no MCP of its own. GDB stub (`-DGDBSTUB=ON`): upstream binds INADDR_ANY and
+  **starts the CPU paused** until a client continues (gdbstub_init) - make run/shot hung; the kit patch
+  (tools/patches/86box-gdbstub-kit.patch) binds 127.0.0.1 and starts running. Port 12345 (cfg
+  gdbstub_port). Stub quirks: sends its first reply only after the client's initial `+`; a client
+  connecting pauses the CPU; `c` takes effect at the next run cycle - keys typed before it are
+  lost (at_mcp waits until `step 5` no longer says stopped:debugger, with real-time sleeps);
+  breakpoints survive a disconnect (a stale one freezes the AT) - at_mcp clears them on exit and
+  keeps build/vm/mcp-breakpoints.json; a duplicate Z1 is E22; hardware breakpoints compare
+  CS base + IP (linear), no memory patching. Continuing from a breakpoint needs z1/s/Z1 first.
+- DOS load segment: Watcom maps are relative to the load module; DOS gives the child an environment
+  copy first, so "largest free block + 1 + 10h" was wrong by 0Ch paragraphs (a breakpoint then hit
+  inside main by chance). run_program watches the MCB chain in 5 ms steps for a block owned by its own
+  PSP. Watcom register convention: args in AX, DX, BX, CX (network_open: DS:AX = the URL).
+- `make` writes build/samples/NAME.map (`OPTION map=`); the EXE is byte-identical with or without it.

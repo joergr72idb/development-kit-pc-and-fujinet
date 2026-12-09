@@ -41,6 +41,7 @@ make run                               # the AT in a window, samples disk in B:
 make run DISK=/path/to/program.img     # another 1.2 MB program disk in B:
 make shot KEYS='type hello\n; step 3000'   # without a window: last screen -> build/shot.png + shot.txt
 make echo                              # a TCP echo server on 127.0.0.1:6800, for NETTEST
+make mcp                               # the AT for an AI agent (see "Debugging with an AI agent")
 ```
 
 `make run` and `make shot` start FujiNet-PC themselves when none is running (its web page is
@@ -55,6 +56,53 @@ KEYS are commands for `tools/at.py`, separated by `;`:
 | `step MS` | runs the AT for MS milliseconds of emulated time |
 | `until MS TEXT` | runs until TEXT is on the screen (at most MS ms) |
 | `key down 0x48` / `key up 0x48` | a key by its scan code (set 1), here cursor up |
+
+## Debugging with an AI agent (MCP)
+
+`tools/at_mcp.py` is an [MCP](https://modelcontextprotocol.io) server (stdio, Python standard library
+only) that lets an AI agent such as Claude Code drive the running AT and debug a program in it. It
+talks to 86Box's automation socket (keys, screen, memory, registers, emulated time) and to 86Box's GDB
+stub (hardware breakpoints, single steps). Both are on this computer only: the socket is
+owner-only, and the kit patches the GDB stub to listen on 127.0.0.1 (port 12345) instead of every
+network interface, and to start the CPU running (`tools/patches/86box-gdbstub-kit.patch`).
+
+```sh
+make mcp                               # the AT in a window; MCP_HIDDEN=1: no window
+make echo                              # in another terminal, for NETTEST
+```
+
+The kit's `.mcp.json` registers the server as `pc-at` for Claude Code started in this folder (it
+asks once whether to use it). The AT has to be running (`make mcp`) before the agent uses the
+tools. While it runs, `make run` and `make shot` cannot open their own GDB stub (same port).
+
+| Tools | |
+|---|---|
+| `screen_text`, `screenshot`, `type_text`, `press_key`, `run_ms`, `wait_for_text` | the AT as a user sees it |
+| `registers`, `read_memory`, `write_memory` | addresses as `segment:offset` (hex), `0x` linear, or a C name |
+| `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | hardware breakpoints at linear addresses (CS*16+IP) |
+| `load_map`, `run_program`, `find_program`, `set_load_segment` | C names from Watcom's map files (`make` writes `build/samples/NAME.map`) |
+| `dos_memory`, `fujinet_log`, `status`, `reset`, `quit` | DOS's memory blocks, FujiNet-PC's log, the machine |
+
+**C names.** Watcom's map gives addresses relative to the program's load segment, which DOS only
+decides when it starts the program. `run_program` types the command and runs the AT in 5 ms steps
+until the program's own memory block appears among DOS's memory blocks: its load segment is its
+PSP + 10h. That is before DOS reads the program from the disk, so the breakpoints are in place
+before `main`.
+
+A session that stops in fujinet-lib's `network_open` and reads its URL (tested 2026-12-09 on
+Debian 13):
+
+| Tool call | Answer |
+|---|---|
+| `wait_for_text` text=`B:\>` timeout_ms=180000 | DOS has booted |
+| `run_program` command=`NETTEST` map_path=`build/samples/NETTEST.map` breakpoints=[`network_open`] | PSP 25F9, load segment 2609, stopped at `network_open_` (2609:012B) |
+| `read_memory` addr=`286B:0022` (DS:AX) | `N:TCP://127.0.0.1:6800/`: Watcom passes the first argument in AX (then DX, BX, CX) |
+| `step` count=3 | in `__STK`, Watcom's stack check |
+| `continue`, `wait_for_text` text=`closed` | NETTEST ends normally; `fujinet_log` shows the TCP close |
+
+Breakpoints stay inside 86Box when a debugger goes, and one left behind would stop the AT with no
+debugger to continue it. The server removes its breakpoints and detaches when the agent ends the
+session or calls `quit`, and a later session removes any left in `build/vm/mcp-breakpoints.json`.
 
 ## Your own program
 

@@ -4,6 +4,8 @@
 #
 #   tools/at.sh run  [DISK]           the AT in a window; ends when the window is closed
 #   tools/at.sh shot [DISK] [KEYS]    headless: boot, type KEYS, last screen -> build/shot.png + .txt
+#   tools/at.sh mcp  [DISK]           as run, for tools/at_mcp.py (MCP_HIDDEN=1: no window); the
+#                                     GDB stub listens on 127.0.0.1:12345 (kit patch)
 #
 # DISK: a 1.2 MB image for B: (default build/samples.img). If it has AUTORUN.BAT, it starts by
 # itself. KEYS: commands for tools/at.py, separated by ';' (e.g. 'type hello\n; step 3000').
@@ -50,6 +52,14 @@ run)
     echo "IBM AT starts (FreeDOS boots in about a minute, like the real one)"
     ( cd "$VM" && $BOX ) > "$K/build/logs/86box-run.log" 2>&1
     ;;
+mcp)
+    echo "IBM AT starts for MCP (automation $S, GDB 127.0.0.1:12345); close it with its window or the quit tool"
+    if [ -n "${MCP_HIDDEN:-}" ]; then
+        ( cd "$VM" && SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy exec $BOX ) > "$K/build/logs/86box-mcp.log" 2>&1
+    else
+        ( cd "$VM" && $BOX ) > "$K/build/logs/86box-mcp.log" 2>&1
+    fi
+    ;;
 shot)
     ( cd "$VM" && SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy exec $BOX ) \
         > "$K/build/logs/86box-shot.log" 2>&1 &
@@ -69,5 +79,5 @@ shot)
     echo "build/shot.png, build/shot.txt"
     ;;
 *)
-    echo "usage: tools/at.sh run|shot [DISK] [KEYS]"; exit 1 ;;
+    echo "usage: tools/at.sh run|shot|mcp [DISK] [KEYS]"; exit 1 ;;
 esac
