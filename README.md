@@ -5,13 +5,17 @@ emulated **IBM AT** to run them on, all on Linux.
 
 ![HELLO and NETTEST on the emulated IBM AT](docs/screenshot.png)
 
+**Vibe coded:** this kit - the setup script, Makefile, tools, samples and docs - was generated with
+[Claude Code](https://claude.com/claude-code), Anthropic's AI coding assistant, from prompts; every commit
+carries a `Co-Authored-By: Claude` line. The tools it builds are other people's work (see below).
+
 | Part | What it is |
 |---|---|
 | [Open Watcom v2](https://github.com/open-watcom/open-watcom-v2) | C compiler, assembler and linker for 16-bit DOS (8086 code, small model) |
 | [fujinet-lib](https://github.com/FujiNetWIFI/fujinet-lib) (MS-DOS) | the FujiNet network calls (`network_open`, `network_read`, ...) over INT F5 |
 | [fujinet-rs232](https://github.com/FujiNetWIFI/fujinet-rs232) | `FUJINET.SYS`, the DOS driver for a FujiNet on COM1 (provides INT F5) |
 | [FujiNet-PC](https://github.com/FujiNetWIFI/fujinet-firmware) | the FujiNet firmware as a Linux program (RS232 build) |
-| [86Box](https://github.com/FujiNetWIFI/86Box) (FujiNet's branch) | the PC emulator; its COM1 device `fujinet` talks to FujiNet-PC (BoIP, TCP 127.0.0.1:1987) |
+| [86Box](https://github.com/FujiNetWIFI/86Box) (FujiNet's branch of [86Box](https://github.com/86Box/86Box)) | the PC emulator; its COM1 device `fujinet` talks to FujiNet-PC (BoIP, TCP 127.0.0.1:1987) |
 | [FreeDOS 1.4](https://www.freedos.org/) | the DOS on the boot floppy |
 
 The emulated machine is an **IBM AT 5170**: a 286 at 8 MHz with IBM's BIOS from 15 November 1985,
@@ -147,7 +151,33 @@ A FujiNet with the RS232 firmware goes on that serial port. An original AT has a
 without a FIFO: if bytes get lost at 115200, try a lower `FUJI_BPS` (and the same speed in the
 FujiNet's settings).
 
+## Built on the work of others
+
+This kit is only glue: a setup script that downloads and builds other people's software at fixed
+versions, plus a Makefile and settings that wire it together; the additions are the AT scripts, the
+MCP server and a small patch to 86Box's GDB stub. **A warm thank you to all their maintainers and
+contributors!**
+
+- [Open Watcom v2](https://github.com/open-watcom/open-watcom-v2) - the C compiler, assembler and
+  linker (Sybase Open Watcom Public License)
+- [fujinet-lib](https://github.com/FujiNetWIFI/fujinet-lib) - the FujiNet network calls (GPL-3.0)
+- [fujinet-rs232](https://github.com/FujiNetWIFI/fujinet-rs232) - `FUJINET.SYS` and the FujiNet DOS
+  tools (GPL-3.0)
+- [FujiNet firmware](https://github.com/FujiNetWIFI/fujinet-firmware) - built here as FujiNet-PC (GPL-3.0)
+- [FujiNet's 86Box branch](https://github.com/FujiNetWIFI/86Box) with its `fujinet` serial device, and
+  [86Box](https://github.com/86Box/86Box) itself (GPL-2.0) by the 86Box team, based on PCem
+- [FreeDOS](https://www.freedos.org/) - the DOS on the boot floppy (GPL and other free licences)
+- the [FujiNet project](https://fujinet.online) as a whole - the hardware this kit is about
+
+The IBM AT's BIOS and character ROM are IBM's and are not part of the kit (see "ROMs" above).
+
+**Underneath:** Debian/Ubuntu packages, [SDL](https://github.com/libsdl-org/SDL),
+[CMake](https://github.com/Kitware/CMake), [Ninja](https://github.com/ninja-build/ninja) and
+[mtools](https://www.gnu.org/software/mtools/).
+
 ## Licence
 
-The kit's own files (scripts, samples, Makefile): MIT, see [LICENSE](LICENSE). Each part it
-builds keeps its own licence.
+The kit's own files (scripts, samples, Makefile, MCP server): MIT, see [LICENSE](LICENSE). Each part
+it builds keeps its own licence. `tools/patches/86box-gdbstub-kit.patch` changes 86Box and is under
+86Box's licence (GPL-2.0). fujinet-lib is GPL-3.0: keep that in mind when you give away a program
+linked with it.
