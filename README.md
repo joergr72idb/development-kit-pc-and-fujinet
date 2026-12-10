@@ -15,7 +15,8 @@ emulated **IBM AT** to run them on, all on Linux.
 | [FreeDOS 1.4](https://www.freedos.org/) | the DOS on the boot floppy |
 
 The emulated machine is an **IBM AT 5170**: a 286 at 8 MHz with IBM's BIOS from 15 November 1985,
-640 KB, CGA, and two 5.25" 1.2 MB floppy drives. A: is the FreeDOS boot disk with `FUJINET.SYS` in
+512 KB, CGA, and two 5.25" 1.2 MB floppy drives. (86Box is given 640 KB - with 512 it doesn't start - but
+the CMOS says 512 KB base memory, like an AT with 512 KB on its board, so the BIOS and DOS see 512 KB.) A: is the FreeDOS boot disk with `FUJINET.SYS` in
 its CONFIG.SYS, B: the program disk. It boots in about a minute of real time, like the real one.
 
 ## Setup (Debian/Ubuntu)

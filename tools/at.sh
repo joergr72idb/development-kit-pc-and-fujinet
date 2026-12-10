@@ -47,6 +47,11 @@ trap stop_fn EXIT INT TERM
 
 rm -f "$S"
 BOX="$OPT/86box/bin/86Box -N -R $OPT/86box/roms -P $VM --automation unix:$S $VM/86box.cfg"
+# Under Wayland the SDL 3 window crashes at once in GTK (libdecor: "gtkcssnode.c ... node->cache ==
+# NULL", 2026-12-10, Debian 13): open it through XWayland instead. The windowless runs set their own.
+if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -n "${DISPLAY:-}" ] && [ -z "${SDL_VIDEODRIVER:-}" ]; then
+    export SDL_VIDEODRIVER=x11
+fi
 case "$MODE" in
 run)
     echo "IBM AT starts (FreeDOS boots in about a minute, like the real one)"

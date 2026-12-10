@@ -18,6 +18,9 @@ Toolchain only - real programs live in their own project folders and point to th
   Without Qt it is an SDL window (scale/force_43 in dos/86box.cfg).
 - 86Box rewrites its cfg on quit (mem_size became 512 = no start): tools/at.sh copies
   dos/86box.cfg every time. Empty CMOS = error 161 and 40 columns: tools/at_cmos.py writes it.
+  86Box has 640 KB, the CMOS says 512 KB base memory: DOS's `mem` shows 512K (README says so).
+- Under Wayland the SDL 3 window aborts in GTK (libdecor, gtkcssnode.c assertion, 2026-12-10):
+  at.sh sets SDL_VIDEODRIVER=x11 when WAYLAND_DISPLAY and DISPLAY are set and it is unset.
 - Automation socket (`--automation unix:SOCK`): `wait text` advances the clock without running
   the CPU - use `until` (500 ms `step` loops) in tools/at.py. Send all commands of one run over
   ONE connection: keys sent in a separate connection were lost.
