@@ -29,10 +29,25 @@ tools/setup-linux.sh
 ```
 
 The script builds everything from source at pinned versions into `opt/` (sources in `src/`, logs
-in `build/logs/`). Open Watcom takes the longest (about an hour). Only FreeDOS's floppy image
-and three IBM ROM files (two BIOS halves and the character ROM, from the 86Box ROM collection) are
-downloaded. The ROMs are not part of this repository. `tools/setup-linux.sh 86box` (or `watcom`,
-`fujinet-lib`, `fujinet-sys`, `fujinet-pc`, `roms`, `freedos`) builds one part again.
+in `build/logs/`). Open Watcom takes the longest (about an hour). Only FreeDOS's floppy image is
+downloaded. `tools/setup-linux.sh 86box` (or `watcom`, `fujinet-lib`, `fujinet-sys`, `fujinet-pc`,
+`roms`, `freedos`) builds one part again.
+
+### ROMs: you must get them yourself
+
+The emulated AT needs IBM's ROMs. They are copyrighted by IBM, so the kit neither contains nor
+downloads them: you have to provide your own copies (for example read from your own IBM AT). Put
+these three files into the folder `roms/` of the kit (it is in `.gitignore`, never commit it):
+
+| File | What it is |
+|---|---|
+| `BIOS_5170_15NOV85_U27.BIN` | IBM 5170 BIOS, 15 Nov 1985, even bytes (U27) |
+| `BIOS_5170_15NOV85_U47.BIN` | IBM 5170 BIOS, 15 Nov 1985, odd bytes (U47) |
+| `mda.rom` | IBM MDA/CGA character ROM |
+
+The names are the ones 86Box uses. Then `tools/setup-linux.sh roms` copies them to
+`opt/86box/roms/`. Without them the setup builds everything else, and `make run`/`make shot`
+stop with a message.
 
 ## Use
 

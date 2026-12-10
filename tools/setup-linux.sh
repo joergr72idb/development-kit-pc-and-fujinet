@@ -3,8 +3,8 @@
 #   tools/setup-linux.sh                    build everything that is missing
 #   tools/setup-linux.sh 86box freedos ...  (re)build only the named parts:
 #                                           watcom fujinet-lib fujinet-sys fujinet-pc 86box roms freedos
-# Everything from source except FreeDOS (its own floppy images) and the IBM AT ROMs (from the
-# 86Box ROM collection, three files, never in git).
+# Everything from source except FreeDOS (its own floppy images). The IBM AT ROMs are IBM's: the
+# kit does not download them - put your own copies into roms/ (see README, never in git).
 set -e
 
 K="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,7 +17,6 @@ FNLIB_REV=7a54ad38e6d5bc0a2e79481389c9bba4847bd934        # FujiNetWIFI/fujinet-
 FNRS232_REV=590bdb92fcd4ddd35049bb000a7c4e778351e9cc      # FujiNetWIFI/fujinet-rs232 (FUJINET.SYS)
 FIRMWARE_REV=47b56c5c5acbf299f02d70dbd0dd89e52f800cf5     # FujiNetWIFI/fujinet-firmware (FujiNet-PC)
 BOX_REV=024fe6e22ee762ca0b212a61a7921f4b445194a9          # FujiNetWIFI/86Box, branch feat/fujinet
-ROMS_REV=74ff1c7716885321537573b1c4065b5e1c862fab         # 86Box/roms
 FREEDOS_VER=1.4
 
 mkdir -p "$SRC" "$OPT" "$LOG" "$DL"
@@ -123,13 +122,20 @@ build_86box() {  # 86Box (FujiNet's version: a 'fujinet' serial device), no Qt, 
     ls "$OPT/86box/bin/86Box"
 }
 
-build_roms() {  # the IBM AT's BIOS (15 Nov 1985, 8 MHz) and the IBM character ROM for CGA
+ROMS="BIOS_5170_15NOV85_U27.BIN BIOS_5170_15NOV85_U47.BIN mda.rom"
+build_roms() {  # the IBM AT's BIOS (15 Nov 1985, 8 MHz) and the IBM character ROM for CGA: IBM's
+                # copyright, so not downloaded here - copied from roms/, where you put your own copies
     step roms roms
-    for f in machines/ibmat/BIOS_5170_15NOV85_U27.BIN machines/ibmat/BIOS_5170_15NOV85_U47.BIN \
-             video/mda/mda.rom; do
-        mkdir -p "$OPT/86box/roms/$(dirname "$f")"
-        curl -sfL -o "$OPT/86box/roms/$f" "https://raw.githubusercontent.com/86Box/roms/$ROMS_REV/$f"
-    done >"$LOG/roms.log" 2>&1
+    missing=""
+    for f in $ROMS; do [ -s "$K/roms/$f" ] || missing="$missing $f"; done
+    if [ -n "$missing" ]; then
+        echo "    IBM AT ROMs missing in roms/:$missing"
+        echo "    They are IBM's and not part of the kit: get them yourself (see README, 'ROMs')."
+        ROMS_MISSING=1; return 0
+    fi
+    mkdir -p "$OPT/86box/roms/machines/ibmat" "$OPT/86box/roms/video/mda"
+    cp "$K/roms/BIOS_5170_15NOV85_U27.BIN" "$K/roms/BIOS_5170_15NOV85_U47.BIN" "$OPT/86box/roms/machines/ibmat/"
+    cp "$K/roms/mda.rom" "$OPT/86box/roms/video/mda/"
     ls "$OPT/86box/roms/machines/ibmat"
 }
 
@@ -157,4 +163,8 @@ need fujinet-pc  "$OPT/fujinet-pc/fujinet"         && build_fujinet_pc
 need 86box       "$OPT/86box/bin/86Box"            && build_86box
 need roms        "$OPT/86box/roms/machines/ibmat/BIOS_5170_15NOV85_U27.BIN" && build_roms
 need freedos     "$OPT/freedos/boot120.img"        && build_freedos
-echo "kit ready: make && make run"
+if [ -n "${ROMS_MISSING:-}" ]; then
+    echo "kit built, but without the IBM AT ROMs: put them into roms/, then tools/setup-linux.sh roms"
+else
+    echo "kit ready: make && make run"
+fi

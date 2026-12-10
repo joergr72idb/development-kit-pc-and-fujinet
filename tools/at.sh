@@ -18,6 +18,8 @@ OPT="$K/opt"; VM="$K/build/vm"; S="$VM/at.sock"
 MODE="${1:-run}"; DISK="${2:-$K/build/samples.img}"; KEYS="${3:-}"
 BPS="${BPS:-115200}"
 [ -f "$DISK" ] || { echo "no disk image: $DISK (make first)"; exit 1; }
+[ -s "$OPT/86box/roms/machines/ibmat/BIOS_5170_15NOV85_U27.BIN" ] || {
+    echo "no IBM AT ROMs: put your own copies into roms/, then tools/setup-linux.sh roms (see README)"; exit 1; }
 mkdir -p "$VM/nvr" "$K/build/logs"
 
 # A: FreeDOS's boot floppy without its installer, with our CONFIG/AUTOEXEC and FUJINET.SYS

@@ -25,8 +25,9 @@ Toolchain only - real programs live in their own project folders and point to th
   the CPU - use `until` (500 ms `step` loops) in tools/at.py. Send all commands of one run over
   ONE connection: keys sent in a separate connection were lost.
 - `int86()` does not return the zero flag: INT 16h "key ready" needs `_bios_keybrd(_KEYBRD_READY)`.
-- 86Box ROMs (ibmat 15NOV85 U27/U47, video/mda/mda.rom) come from 86Box/roms raw URLs and are
-  never in git.
+- IBM AT ROMs (BIOS_5170_15NOV85_U27/U47.BIN, mda.rom) are IBM's: the kit must NOT download or
+  commit them. The user puts own copies into roms/ (gitignored); setup-linux.sh roms copies them to
+  opt/86box/roms/. Never add a download URL for them again.
 - FujiNet sets the DOS time from FujiNet-PC: in UTC.
 - **MCP (2026-12-09):** tools/at_mcp.py (stdio, stdlib only, `.mcp.json` name `pc-at`), `make mcp`
   (= at.sh mcp). 86Box has no MCP of its own. GDB stub (`-DGDBSTUB=ON`): upstream binds INADDR_ANY and
