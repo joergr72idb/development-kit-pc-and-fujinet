@@ -44,3 +44,11 @@ Toolchain only - real programs live in their own project folders and point to th
   inside main by chance). run_program watches the MCB chain in 5 ms steps for a block owned by its own
   PSP. Watcom register convention: args in AX, DX, BX, CX (network_open: DS:AX = the URL).
 - `make` writes build/samples/NAME.map (`OPTION map=`); the EXE is byte-identical with or without it.
+
+## Reference library (local, never in git)
+
+- Before stating registers, addresses, timings or ROM/BIOS/OS calls, search the private reference
+  library first: `cd ../reference && _tools/find.sh PATTERN fujinet` (no PC books yet: the FujiNet manuals only). Name the source with book
+  and PDF page (e.g. "Programmierlexikon für den Atari ST p.90"). The text is OCR: check hex values
+  and tables on the PDF page itself. If the library is missing (another computer) or has nothing,
+  say so instead of guessing.

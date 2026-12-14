@@ -189,6 +189,20 @@ The IBM AT's BIOS and character ROM are IBM's and are not part of the kit (see "
 [CMake](https://github.com/Kitware/CMake), [Ninja](https://github.com/ninja-build/ninja) and
 [mtools](https://www.gnu.org/software/mtools/).
 
+## Build your own reference library
+
+The manuals of the time - programmer's references, technical guides, ROM listings, the
+datasheets of the chips - are the best source for registers, addresses, timings and ROM or
+operating system calls: better than memory, and much better than an AI's guess. This repository
+cannot ship them, because most are still under copyright. **Everyone has to build their own
+library.** Many IBM PC/AT books and manuals are scanned on the Internet Archive
+([archive.org](https://archive.org)); check the rights for each one before you download it.
+
+Keep the PDFs next to the repositories, outside git, for example `../reference/<machine>/`, with a
+text version of each (OCR, e.g. `ocrmypdf` and `pdftotext`) so that `grep` finds a register in
+seconds. This repository's `CLAUDE.md` tells an AI agent to search that folder before it states a
+hardware fact, and to name book and page; without the folder it says so instead of guessing.
+
 ## Licence
 
 The kit's own files (scripts, samples, Makefile, MCP server): MIT, see [LICENSE](LICENSE). Each part
