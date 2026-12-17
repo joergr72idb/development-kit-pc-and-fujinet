@@ -3,6 +3,7 @@
 #
 #   tools/setup-linux.sh                 builds the tools into opt/ (once)
 #   make                                 the samples: build/samples.img (HELLO.EXE, NETTEST.EXE)
+#   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run                             the AT in a window, samples disk in B:
 #   make run DISK=/path/to/disk.img      another program disk in B: (1.2 MB image)
 #   PROGRAM=/path/to/disk.img            the same as DISK=, for run, shot and mcp - the name every kit understands
@@ -30,7 +31,7 @@ endif
 endif
 KEYS   ?=
 
-.PHONY: all run shot echo mcp clean
+.PHONY: all run shot echo mcp clean check
 
 all: build/samples.img
 
@@ -62,6 +63,28 @@ mcp: $(if $(filter $(CURDIR)/build/samples.img,$(DISK)),build/samples.img)
 
 echo:
 	python3 tools/echo.py 6800
+
+# make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
+# (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing
+check:
+	@ok=1; \
+	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
+	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
+	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
+	need '$(WATCOM)/binl64/wcc' 'Open Watcom wcc' 'tools/setup-linux.sh watcom'; \
+	need '$(WATCOM)/binl64/wlink' 'Open Watcom wlink' 'tools/setup-linux.sh watcom'; \
+	need '$(FNLIB)/libfujinet.msdos.a' 'fujinet-lib' 'tools/setup-linux.sh fujinet-lib'; \
+	need '$(CURDIR)/opt/fujinet-dos/fujinet.sys' 'FUJINET.SYS' 'tools/setup-linux.sh fujinet-sys'; \
+	need '$(CURDIR)/opt/fujinet-pc/fujinet' 'FujiNet-PC' 'tools/setup-linux.sh fujinet-pc'; \
+	need '$(CURDIR)/opt/86box/bin/86Box' '86Box' 'tools/setup-linux.sh 86box'; \
+	need '$(CURDIR)/opt/86box/roms/machines/ibmat/BIOS_5170_15NOV85_U27.BIN' 'IBM AT BIOS U27' 'put your own copy into roms/, then tools/setup-linux.sh roms'; \
+	need '$(CURDIR)/opt/86box/roms/machines/ibmat/BIOS_5170_15NOV85_U47.BIN' 'IBM AT BIOS U47' 'put your own copy into roms/, then tools/setup-linux.sh roms'; \
+	need '$(CURDIR)/opt/86box/roms/video/mda/mda.rom' 'MDA character ROM' 'put your own copy into roms/, then tools/setup-linux.sh roms'; \
+	need '$(CURDIR)/opt/freedos/boot120.img' 'FreeDOS boot disk' 'tools/setup-linux.sh freedos'; \
+	cmd 'mformat' 'sudo apt install mtools'; \
+	cmd 'mcopy' 'sudo apt install mtools'; \
+	cmd 'python3' 'sudo apt install python3'; \
+	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:
 	rm -rf build/samples build/samples.img build/vm build/shot.png build/shot.txt
