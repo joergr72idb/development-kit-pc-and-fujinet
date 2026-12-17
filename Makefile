@@ -5,6 +5,7 @@
 #   make                                 the samples: build/samples.img (HELLO.EXE, NETTEST.EXE)
 #   make run                             the AT in a window, samples disk in B:
 #   make run DISK=/path/to/disk.img      another program disk in B: (1.2 MB image)
+#   PROGRAM=/path/to/disk.img            the same as DISK=, for run, shot and mcp - the name every kit understands
 #   make shot KEYS='type hello\n; step 3000'   headless, last screen -> build/shot.png + shot.txt
 #   make echo                            a TCP echo server on 127.0.0.1:6800 for NETTEST
 #   make mcp                             the AT in a window for an AI agent: tools/at_mcp.py (MCP,
@@ -20,6 +21,13 @@ export PATH := $(WATCOM)/binl64:$(PATH)
 
 CFLAGS := -q -0 -bt=dos -ms -ox -s -I$(FNLIB)/include
 DISK   ?= $(CURDIR)/build/samples.img
+# PROGRAM=image: the disk under the name all kits share (DISK= still works and wins)
+PROGRAM ?=
+ifneq ($(PROGRAM),)
+ifeq ($(origin DISK),file)
+DISK   := $(abspath $(PROGRAM))
+endif
+endif
 KEYS   ?=
 
 .PHONY: all run shot echo mcp clean

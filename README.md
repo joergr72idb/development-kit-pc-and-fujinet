@@ -62,7 +62,11 @@ make run DISK=/path/to/program.img     # another 1.2 MB program disk in B:
 make shot KEYS='type hello\n; step 3000'   # without a window: last screen -> build/shot.png + shot.txt
 make echo                              # a TCP echo server on 127.0.0.1:6800, for NETTEST
 make mcp                               # the AT for an AI agent (see "Debugging with an AI agent")
+make shot PROGRAM=/path/to/program.img # PROGRAM= = DISK=, the name all kits share
 ```
+
+`PROGRAM=file` names the program for `run`, `shot` and `mcp` the same way in every kit, for scripts
+and tools that drive several kits; here it is the same as `DISK=` (if both are given, `DISK=` wins). Use an absolute path when the program is not in the kit folder (`make -C` changes into the kit first).
 
 `make run` and `make shot` start FujiNet-PC themselves when none is running (its web page is
 http://127.0.0.1:8012) and stop it again at the end. If the program disk has an `AUTORUN.BAT`, the
