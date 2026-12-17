@@ -84,10 +84,16 @@ KEYS are commands for `tools/at.py`, separated by `;`:
 
 | Command | Does |
 |---|---|
+| `wait Nms` | runs the AT for N milliseconds of emulated time (`wait N` too: the PC counts in ms) |
 | `type TEXT` | types TEXT; `\n` is Return |
-| `step MS` | runs the AT for MS milliseconds of emulated time |
+| `key NAME` | one key: RETURN ENTER SPACE ESC TAB BACKSPACE UP DOWN LEFT RIGHT F1-F10, or a character |
+| `joy DIR` | up, down, left, right, fire: the kit's AT has no joystick, so the cursor keys and Space |
+| `step MS` | runs the AT for MS milliseconds of emulated time (as `wait`) |
 | `until MS TEXT` | runs until TEXT is on the screen (at most MS ms) |
-| `key down 0x48` / `key up 0x48` | a key by its scan code (set 1), here cursor up |
+| `key down 0x148` / `key up 0x148` | a key by its scan code (set 1; E0 keys + 0x100), here cursor up |
+
+`wait`, `type`, `key` and `joy` are the key script core: they mean the same in every kit
+(`wait 500ms` is half a second everywhere; a bare `wait N` keeps each kit's own unit).
 
 ## Debugging with an AI agent (MCP)
 

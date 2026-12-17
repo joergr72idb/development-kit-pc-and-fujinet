@@ -24,6 +24,9 @@ Toolchain only - real programs live in their own project folders and point to th
 - Automation socket (`--automation unix:SOCK`): `wait text` advances the clock without running
   the CPU - use `until` (500 ms `step` loops) in tools/at.py. Send all commands of one run over
   ONE connection: keys sent in a separate connection were lost.
+- Key script core (2026-12-17, same in all 8 kits): tools/at.py `wait Nms`/`wait N` = `step N`, `key NAME`, `joy DIR`
+  (cursor keys + Space). Cursor keys are E0 keys: 86Box takes them as code + 0x100 (0x148 = Up); plain 0x48 is
+  keypad 8 with NumLock on (typed "8", 2026-12-17). Tested: echo with key SPACE/joy fire, joy up = FreeCOM history.
 - `int86()` does not return the zero flag: INT 16h "key ready" needs `_bios_keybrd(_KEYBRD_READY)`.
 - IBM AT ROMs (BIOS_5170_15NOV85_U27/U47.BIN, mda.rom) are IBM's: the kit must NOT download or
   commit them. The user puts own copies into roms/ (gitignored); setup-linux.sh roms copies them to

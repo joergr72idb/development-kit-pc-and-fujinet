@@ -4,8 +4,14 @@
     tools/at.py SOCKET command [command ...]     each command one request, replies printed (JSON)
 
 Commands as in 86Box ('status', 'step 1000', 'wait text 20000 A>', 'screenshot /path.png',
-'key down 0x1c', 'quit', ...), plus two of the kit's own:
+'key down 0x1c', 'quit', ...), plus the kit's own - the key script core every kit understands
+(wait, type, key, joy) and two more:
+    wait Nms         runs the AT for N milliseconds of emulated time (also 'wait N': the PC's
+                     unit is the millisecond)
     type TEXT        types TEXT (letters, digits, space, . : \\ - _ , = and Return as '\\n')
+    key NAME         one key pressed and let go: RETURN ENTER SPACE ESC TAB BACKSPACE UP DOWN LEFT
+                     RIGHT F1-F10 or a character ('key down CODE' / 'key up CODE' go to 86Box as before)
+    joy DIR          the kit's AT has no joystick: up down left right tap the cursor keys, fire Space
     screen           prints the text screen as lines
     until MS TEXT    runs in 500 ms steps until TEXT is on the screen (at most MS ms of emulated
                      time); 86Box's own 'wait text' let the clock run without the CPU (7.0, 2026-12-07)
@@ -26,6 +32,10 @@ SHIFTED = {"!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7",
            "(": "9", ")": "0", "_": "-", "+": "=", ":": ";", '"': "'", "<": ",", ">": ".", "?": "/",
            "|": "\\"}
 LSHIFT = 0x2A
+NAMES = {"RETURN": 0x1C, "ENTER": 0x1C, "SPACE": 0x39, "ESC": 0x01, "TAB": 0x0F, "BACKSPACE": 0x0E,
+         "UP": 0x148, "DOWN": 0x150, "LEFT": 0x14B, "RIGHT": 0x14D}   # E0 keys: + 0x100 (86Box)
+NAMES.update({"F%d" % n: 0x3A + n for n in range(1, 11)})
+JOY = {"up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT", "fire": "SPACE"}
 
 
 class AT:
@@ -54,6 +64,16 @@ class AT:
             if shift:
                 self.cmd("key up %#x" % LSHIFT)
 
+    def key(self, name):
+        if name.upper() in NAMES:
+            code = NAMES[name.upper()]
+            self.cmd("key down %#x" % code)
+            self.cmd("key up %#x" % code)
+        elif len(name) == 1:
+            self.type(name)
+        else:
+            raise SystemExit("at.py: unknown key %r" % name)
+
     def screen(self):
         r = self.cmd("text")
         if not r.get("ok"):
@@ -68,6 +88,15 @@ def main():
     for c in sys.argv[2:]:
         if c.startswith("type "):
             at.type(c[5:].replace("\\n", "\n"))
+        elif c.startswith("wait ") and c[5:].strip().removesuffix("ms").isdigit():
+            print(json.dumps(at.cmd("step %s" % c[5:].strip().removesuffix("ms"))))
+        elif c.startswith("key ") and c.split()[1] not in ("down", "up"):
+            at.key(c[4:].strip())
+        elif c.startswith("joy "):
+            d = c[4:].strip().lower()
+            if d not in JOY:
+                raise SystemExit("at.py: joy up, down, left, right or fire, not %r" % d)
+            at.key(JOY[d])
         elif c == "screen":
             print(at.screen())
         elif c.startswith("until "):
