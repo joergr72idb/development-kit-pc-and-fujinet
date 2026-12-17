@@ -3,6 +3,7 @@
 #
 #   tools/setup-linux.sh                 builds the tools into opt/ (once)
 #   make                                 the samples: build/samples.img (HELLO.EXE, NETTEST.EXE)
+#   SHOT_MS=ms        how long make shot runs, in milliseconds (the unit every kit understands)
 #   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run                             the AT in a window, samples disk in B:
 #   make run DISK=/path/to/disk.img      another program disk in B: (1.2 MB image)
@@ -30,6 +31,16 @@ DISK   := $(abspath $(PROGRAM))
 endif
 endif
 KEYS   ?=
+# SHOT_MS=ms: how long make shot runs, in milliseconds - the unit all kits share; here the AT
+# runs SHOT_MS of emulated time more after the DOS prompt and KEYS (a final 'step SHOT_MS')
+SHOT_MS ?=
+ifneq ($(SHOT_MS),)
+ifneq ($(shell printf '%s' '$(SHOT_MS)' | grep -x '[0-9][0-9]*'),$(SHOT_MS))
+$(error SHOT_MS=$(SHOT_MS): a number of milliseconds, e.g. SHOT_MS=5000)
+endif
+endif
+# the keys make shot plays: KEYS, then the final step (KEYS given on the command line can't be changed here)
+SHOT_KEYS = $(if $(SHOT_MS),$(if $(strip $(KEYS)),$(KEYS); )step $(SHOT_MS),$(KEYS))
 
 .PHONY: all run shot echo mcp clean check
 
@@ -54,7 +65,7 @@ run: $(if $(filter $(CURDIR)/build/samples.img,$(DISK)),build/samples.img)
 	tools/at.sh run $(DISK)
 
 shot: $(if $(filter $(CURDIR)/build/samples.img,$(DISK)),build/samples.img)
-	tools/at.sh shot $(DISK) '$(KEYS)'
+	tools/at.sh shot $(DISK) '$(SHOT_KEYS)'
 
 # the map (build/samples/NAME.map) gives the MCP server the C names; it does not change the EXE
 MCP_HIDDEN ?=
