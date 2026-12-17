@@ -47,6 +47,10 @@ Toolchain only - real programs live in their own project folders and point to th
   inside main by chance). run_program watches the MCB chain in 5 ms steps for a block owned by its own
   PSP. Watcom register convention: args in AX, DX, BX, CX (network_open: DS:AX = the URL).
 - `make` writes build/samples/NAME.map (`OPTION map=`); the EXE is byte-identical with or without it.
+- `build/shot.txt` = at.py `screen ascii` (2026-12-17): the BIOS text screen as plain ASCII like every kit -
+  CP437 line characters as `-` `|` `+`, shades/blocks/symbols/accents as `#` (before: Unicode + control characters).
+  `screen` (MCP screen_text, `until`) keeps the Unicode form. Graphics modes: 86Box's `text` fails, shot.txt stays empty.
+  Tested with Quest's DOS client (CGA 40x25 text with tile characters).
 - `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
   keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 

@@ -12,7 +12,8 @@ Commands as in 86Box ('status', 'step 1000', 'wait text 20000 A>', 'screenshot /
     key NAME         one key pressed and let go: RETURN ENTER SPACE ESC TAB BACKSPACE UP DOWN LEFT
                      RIGHT F1-F10 or a character ('key down CODE' / 'key up CODE' go to 86Box as before)
     joy DIR          the kit's AT has no joystick: up down left right tap the cursor keys, fire Space
-    screen           prints the text screen as lines
+    screen           prints the text screen as lines (CP437 as Unicode)
+    screen ascii     the same as plain ASCII (line characters - | +, other graphics #): shot.txt
     until MS TEXT    runs in 500 ms steps until TEXT is on the screen (at most MS ms of emulated
                      time); 86Box's own 'wait text' let the clock run without the CPU (7.0, 2026-12-07)
 """
@@ -74,11 +75,37 @@ class AT:
         else:
             raise SystemExit("at.py: unknown key %r" % name)
 
-    def screen(self):
+    def screen(self, ascii_only=False):
         r = self.cmd("text")
         if not r.get("ok"):
             return r
-        return "\n".join(bytes.fromhex(row).decode("cp437").rstrip() for row in r["chars"])
+        rows = [bytes.fromhex(row) for row in r["chars"]]
+        if not ascii_only:
+            return "\n".join(row.decode("cp437").rstrip() for row in rows)
+        # shot.txt, the same in every kit: plain ASCII, graphics characters as '#'
+        lines = ["".join(map(ascii_char, row)).rstrip() for row in rows]
+        while lines and not lines[-1]:
+            lines.pop()
+        return "\n".join(lines)
+
+
+# CP437 line drawing (B3-DA): horizontal, vertical, the rest are corners and crossings
+H_LINES = {0xC4, 0xCD}
+V_LINES = {0xB3, 0xBA}
+
+
+def ascii_char(b):
+    if 0x20 <= b < 0x7F:
+        return chr(b)
+    if b in (0x00, 0xFF):           # blank cells
+        return " "
+    if b in H_LINES:
+        return "-"
+    if b in V_LINES:
+        return "|"
+    if 0xB3 <= b <= 0xDA:
+        return "+"
+    return "#"                      # shades, blocks, symbols, accented letters
 
 
 def main():
@@ -99,6 +126,8 @@ def main():
             at.key(JOY[d])
         elif c == "screen":
             print(at.screen())
+        elif c == "screen ascii":
+            print(at.screen(ascii_only=True))
         elif c.startswith("until "):
             _, ms, text = c.split(" ", 2)
             left = int(ms)

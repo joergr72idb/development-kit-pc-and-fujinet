@@ -79,7 +79,7 @@ shot)
         c=$(printf '%s' "$1" | sed 's/^ *//; s/ *$//'); shift; n=$((n - 1))
         [ -n "$c" ] && set -- "$@" "$c"
     done
-    set -- "$@" "screenshot $K/build/shot.png" screen
+    set -- "$@" "screenshot $K/build/shot.png" "screen ascii"
     python3 "$K/tools/at.py" "$S" "$@" | sed -n '/^{/!p' > "$K/build/shot.txt"
     python3 "$K/tools/at.py" "$S" quit > /dev/null 2>&1 || true
     sleep 1
