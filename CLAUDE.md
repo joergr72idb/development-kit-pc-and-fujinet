@@ -47,6 +47,8 @@ Toolchain only - real programs live in their own project folders and point to th
   inside main by chance). run_program watches the MCB chain in 5 ms steps for a block owned by its own
   PSP. Watcom register convention: args in AX, DX, BX, CX (network_open: DS:AX = the URL).
 - `make` writes build/samples/NAME.map (`OPTION map=`); the EXE is byte-identical with or without it.
+- `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
+  keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 
 ## Reference library (local, never in git)
 

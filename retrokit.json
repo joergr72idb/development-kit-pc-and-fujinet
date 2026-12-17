@@ -1,0 +1,56 @@
+{
+  "retrokit": "0.1",
+  "kit": "development-kit-pc-and-fujinet",
+  "machine": "pc",
+  "name": "IBM PC/AT and compatibles (DOS)",
+  "cpu": "8086 code (runs on the emulated 286)",
+  "screen": { "columns": 80, "rows": 25 },
+  "languages": [
+    { "id": "c", "tool": "Open Watcom v2 (wcc -0 -ms, wlink SYSTEM dos)" }
+  ],
+  "network": {
+    "hardware": "fujinet",
+    "emulated_by": "FujiNet-PC on the AT's COM1 (86Box device fujinet, BoIP); FUJINET.SYS in DOS",
+    "library": { "include": "opt/fujinet-lib/include", "lib": "opt/fujinet-lib/libfujinet.msdos.a" }
+  },
+  "emulator": "86Box (FujiNet branch, kit patch for the GDB stub) with FreeDOS",
+  "roms": [
+    { "file": "roms/BIOS_5170_15NOV85_U27.BIN, roms/BIOS_5170_15NOV85_U47.BIN, roms/mda.rom", "required": true,
+      "fallback": null, "note": "IBM's: the user brings them, the kit never downloads them" }
+  ],
+  "setup": {
+    "linux": "tools/setup-linux.sh",
+    "macos": null,
+    "parts": ["watcom", "fujinet-lib", "fujinet-sys", "fujinet-pc", "86box", "roms", "freedos"]
+  },
+  "program": {
+    "formats": ["img"],
+    "give_as": { "variable": "PROGRAM", "value": "{file}", "old_variable": "DISK",
+                 "note": "a 1.2 MB disk image in B:; with AUTORUN.BAT on it the program starts by itself" }
+  },
+  "commands": {
+    "check": "make check",
+    "build": "make",
+    "run":   "make run PROGRAM={file}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
+    "mcp":   "make mcp PROGRAM={file}",
+    "stop":  null
+  },
+  "shot": {
+    "outputs": ["build/shot.png", "build/shot.txt"],
+    "shot_ms": { "variable": "SHOT_MS", "becomes": "a final step MS after the DOS prompt and KEYS" },
+    "fps": null,
+    "frames_mean": "no frames: the run waits for the B:\\> prompt, then KEYS; time is moved on with 'step MS' / 'until MS TEXT' in KEYS",
+    "keys": ["wait Nms", "type TEXT", "key NAME", "joy DIR", "step MS", "until MS TEXT", "key down/up SCANCODE", "86Box automation commands"],
+    "key_core": {"wait": "wait Nms", "bare_wait": "ms", "joy": "cursor keys, fire = Space (no joystick in the kit's AT)"},
+    "needs": [],
+    "after": null
+  },
+  "mcp": { "name": "pc-at", "transport": "stdio", "command": "python3 tools/at_mcp.py", "started_by": "make mcp" },
+  "ports": {
+    "fixed_1987":  { "default": 1987,  "proto": "tcp", "what": "BoIP, 86Box COM1 <-> FujiNet-PC (127.0.0.1)" },
+    "fixed_8012":  { "default": 8012,  "proto": "tcp", "what": "FujiNet-PC web page (127.0.0.1)" },
+    "fixed_12345": { "default": 12345, "proto": "tcp", "what": "86Box GDB stub (127.0.0.1, kit patch)" },
+    "echo_6800":   { "default": 6800,  "proto": "tcp", "what": "make echo: test server for NETTEST" }
+  }
+}
