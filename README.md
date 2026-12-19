@@ -1,5 +1,10 @@
 # Development kit for the IBM PC/AT and FujiNet
 
+> **Made with AI:** most of this project was built together with Claude, Anthropic's AI assistant:
+> much of the code, the documentation and the texts. The idea, the testing and the decisions about
+> what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
+> fine - thanks for stopping by!
+
 C programs for DOS PCs that talk to the network through a **FujiNet on the serial port**, and an
 emulated **IBM AT** to run them on, all on Linux.
 
