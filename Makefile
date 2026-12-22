@@ -49,7 +49,7 @@ endif
 # the keys make shot plays: KEYS, then the final step (KEYS given on the command line can't be changed here)
 SHOT_KEYS = $(if $(SHOT_MS),$(if $(strip $(KEYS)),$(KEYS); )step $(SHOT_MS),$(KEYS))
 
-.PHONY: all run shot echo mcp ports clean check disk new
+.PHONY: all run shot echo mcp ports clean check disk new versions
 
 all: build/samples.img
 
@@ -93,6 +93,11 @@ echo:
 
 # make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
 # (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing
+# make versions: what this kit has built on this computer, one "name: version" line per part
+# (git checkouts in src/, versions in download names, tools from apt/brew) - for bug reports
+versions:
+	@tools/versions.sh 'FreeDOS=grep -m1 ^FREEDOS_VER= tools/setup-linux.sh'
+
 check:
 	@ok=1; \
 	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
