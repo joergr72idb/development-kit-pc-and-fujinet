@@ -66,6 +66,7 @@ make run                               # the AT in a window, samples disk in B:
 make run DISK=/path/to/program.img     # another 1.2 MB program disk in B:
 make shot KEYS='type hello\n; step 3000'   # without a window: last screen -> build/shot.png + shot.txt
 make echo                              # a TCP echo server on 127.0.0.1:6800, for NETTEST
+make ports                             # can make shot start? names what holds its ports or the AT
 make mcp                               # the AT for an AI agent (see "Debugging with an AI agent")
 make shot PROGRAM=/path/to/program.img # PROGRAM= = DISK=, the name all kits share
 ```

@@ -15,6 +15,8 @@
 #   make disk PROGRAM=/path/GAME.EXE     a 1.2 MB disk image with the program (B: in the AT): IMAGE=path
 #                                        (default: beside the program, .img); an .img as PROGRAM is copied
 #   make echo                            a TCP echo server on 127.0.0.1:6800 for NETTEST
+#   make ports                           can make shot start? fails while this kit's AT runs (make
+#                                        run, make mcp) or another program holds FujiNet-PC's ports
 #   make mcp                             the AT in a window for an AI agent: tools/at_mcp.py (MCP,
 #                                        from .mcp.json) drives it - keys, screen, memory, breakpoints
 #                                        (GDB stub on 127.0.0.1:12345). MCP_HIDDEN=1: no window
@@ -47,7 +49,7 @@ endif
 # the keys make shot plays: KEYS, then the final step (KEYS given on the command line can't be changed here)
 SHOT_KEYS = $(if $(SHOT_MS),$(if $(strip $(KEYS)),$(KEYS); )step $(SHOT_MS),$(KEYS))
 
-.PHONY: all run shot echo mcp clean check disk new
+.PHONY: all run shot echo mcp ports clean check disk new
 
 all: build/samples.img
 
@@ -74,6 +76,15 @@ shot: $(if $(filter $(CURDIR)/build/samples.img,$(DISK)),build/samples.img)
 
 # the map (build/samples/NAME.map) gives the MCP server the C names; it does not change the EXE
 MCP_HIDDEN ?=
+# make ports: make shot starts a second AT next to one that runs (make run, make mcp) without an
+# error, but both then share FujiNet-PC's one BoIP connection and the automation socket
+# build/vm/at.sock: refused. FujiNet-PC's ports may be held by this kit's own FujiNet-PC (at.sh
+# uses a running one again), not by another program.
+ports:
+	@python3 -I tools/portcheck.py --own '^$(CURDIR)/opt/fujinet-pc ' \
+	  --refuse '^$(CURDIR)/opt/86box/bin/86Box ' 'this kit'"'"'s AT (make run or make mcp: close it first)' \
+	  'tcp:1987:BoIP, the AT'"'"'s COM1 <-> FujiNet-PC' 'tcp:8012:FujiNet-PC web page'
+
 mcp: $(if $(filter $(CURDIR)/build/samples.img,$(DISK)),build/samples.img)
 	MCP_HIDDEN=$(MCP_HIDDEN) tools/at.sh mcp $(DISK)
 
