@@ -71,6 +71,9 @@
     "after": null
   },
   "mcp": { "name": "pc-at", "transport": "stdio", "command": "python3 tools/at_mcp.py", "started_by": "make mcp" },
+  "web": [
+    { "what": "FujiNet web UI", "url": "http://127.0.0.1:{fixed_8012}/" }
+  ],
   "ports": {
     "fixed_1987":  { "default": 1987,  "proto": "tcp", "what": "BoIP, 86Box COM1 <-> FujiNet-PC (127.0.0.1)" },
     "fixed_8012":  { "default": 8012,  "proto": "tcp", "what": "FujiNet-PC web page (127.0.0.1)" },
