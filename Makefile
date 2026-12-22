@@ -9,6 +9,9 @@
 #   make run DISK=/path/to/disk.img      another program disk in B: (1.2 MB image)
 #   PROGRAM=/path/to/disk.img            the same as DISK=, for run, shot and mcp - the name every kit understands
 #   make shot KEYS='type hello\n; step 3000'   headless, last screen -> build/shot.png + shot.txt
+#   make new DIR=../my-game   a new C project from template/: my-game/core/ (the program, shared by the
+#                     kits) + my-game/platforms/pc/ (this machine's layer + Makefile); NAME=name for the
+#                     program (default: the folder's name). Another kit's make new adds its machine.
 #   make disk PROGRAM=/path/GAME.EXE     a 1.2 MB disk image with the program (B: in the AT): IMAGE=path
 #                                        (default: beside the program, .img); an .img as PROGRAM is copied
 #   make echo                            a TCP echo server on 127.0.0.1:6800 for NETTEST
@@ -44,7 +47,7 @@ endif
 # the keys make shot plays: KEYS, then the final step (KEYS given on the command line can't be changed here)
 SHOT_KEYS = $(if $(SHOT_MS),$(if $(strip $(KEYS)),$(KEYS); )step $(SHOT_MS),$(KEYS))
 
-.PHONY: all run shot echo mcp clean check disk
+.PHONY: all run shot echo mcp clean check disk new
 
 all: build/samples.img
 
@@ -101,6 +104,25 @@ check:
 
 clean:
 	rm -rf build/samples build/samples.img build/vm build/shot.png build/shot.txt
+
+# make new: core/ only where a file is missing (a second kit keeps the project's own program);
+# DIR and NAME only from the command line (WSL sets NAME in the environment: the computer's
+# name; the QL kit has a DIR of its own)
+NEW_MACHINE := pc
+NEW_NAME     = $(shell printf %s '$(if $(filter command line,$(origin NAME)),$(NAME),$(notdir $(abspath $(DIR))))' | tr A-Z a-z | tr -cd a-z0-9)
+new:
+	@[ '$(origin DIR)' = 'command line' ] || { echo 'usage: make new DIR=../my-game [NAME=mygame]'; exit 2; }
+	@[ ! -e '$(DIR)/platforms/$(NEW_MACHINE)' ] || { echo '$(DIR)/platforms/$(NEW_MACHINE) exists already'; exit 1; }
+	@n='$(NEW_NAME)'; n=$${n:-hello}; t='$(DIR)/platforms/$(NEW_MACHINE)'; \
+	mkdir -p '$(DIR)/core' "$$t" || exit 1; \
+	for f in template/core/*; do \
+	    if [ -e '$(DIR)/core/'$${f##*/} ]; then echo "$(DIR)/core/$${f##*/} is there already: kept"; \
+	    else cp "$$f" '$(DIR)/core/' || exit 1; fi; done; \
+	for f in template/platforms/$(NEW_MACHINE)/* template/platforms/$(NEW_MACHINE)/.gitignore; do \
+	    sed "s/@NAME@/$$n/g" "$$f" > "$$t/$${f##*/}" || exit 1; done; \
+	echo "$$t: $$n for the $(NEW_MACHINE) - next: cd $$t && make run"; \
+	case '$(abspath $(DIR))' in '$(abspath ..)'/*) ;; *) \
+	    echo "(the project is not next to this kit: build there with make DEV=$(CURDIR))";; esac
 
 # make disk: the program alone on a 1.2 MB disk (the AT's drive B:), for a real drive, a Gotek or
 # a FujiNet. mtools write a DOS FAT12 disk; the name stays as it is (8.3, capitals).
