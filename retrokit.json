@@ -14,6 +14,15 @@
     "library": { "include": "opt/fujinet-lib/include", "lib": "opt/fujinet-lib/libfujinet.msdos.a" }
   },
   "emulator": "86Box (FujiNet branch, kit patch for the GDB stub) with FreeDOS",
+  "vendor": "IBM",
+  "credits": [
+    {"name": "Open Watcom v2", "by": "the Open Watcom contributors", "role": "the C compiler, assembler and linker", "url": "https://github.com/open-watcom/open-watcom-v2"},
+    {"name": "fujinet-lib", "by": "the FujiNet developers", "role": "the C library for the FujiNet", "url": "https://github.com/FujiNetWIFI/fujinet-lib"},
+    {"name": "fujinet-rs232", "by": "the FujiNet developers", "role": "FUJINET.SYS and the FujiNet DOS tools", "url": "https://github.com/FujiNetWIFI/fujinet-rs232"},
+    {"name": "FujiNet firmware", "by": "the FujiNet developers", "role": "built as FujiNet-PC", "url": "https://github.com/FujiNetWIFI/fujinet-firmware"},
+    {"name": "86Box", "by": "the 86Box team, based on PCem", "role": "the emulator (FujiNet's branch with its serial device)", "url": "https://github.com/86Box/86Box"},
+    {"name": "FreeDOS", "by": "the FreeDOS project", "role": "the DOS on the boot floppy", "url": "https://www.freedos.org/"}
+  ],
   "roms": [
     { "file": "roms/BIOS_5170_15NOV85_U27.BIN, roms/BIOS_5170_15NOV85_U47.BIN, roms/mda.rom", "required": true,
       "fallback": null, "note": "IBM's: the user brings them, the kit never downloads them" }
