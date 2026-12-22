@@ -174,6 +174,15 @@ A FujiNet with the RS232 firmware goes on that serial port. An original AT has a
 without a FIFO: if bytes get lost at 115200, try a lower `FUJI_BPS` (and the same speed in the
 FujiNet's settings).
 
+## Disk images: `make disk`
+
+```sh
+make disk PROGRAM=/path/to/GAME.EXE                # -> /path/to/GAME.img     # IMAGE=path: somewhere else
+```
+
+The program alone on a 1.2 MB DOS disk (mtools), drive B: in the AT: `B:` then `GAME`. An `.img` as `PROGRAM` is copied. Tested: `HELLO.EXE` -> `make shot` with the image types `B:` and `HELLO`, the program runs.
+The Retro Workbench runs it after every good build when the project file says `"disk": true`.
+
 ## The kit for tools: `retrokit.json`
 
 `retrokit.json` describes this kit for scripts and tools that drive several kits the same way

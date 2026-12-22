@@ -9,6 +9,8 @@
 #   make run DISK=/path/to/disk.img      another program disk in B: (1.2 MB image)
 #   PROGRAM=/path/to/disk.img            the same as DISK=, for run, shot and mcp - the name every kit understands
 #   make shot KEYS='type hello\n; step 3000'   headless, last screen -> build/shot.png + shot.txt
+#   make disk PROGRAM=/path/GAME.EXE     a 1.2 MB disk image with the program (B: in the AT): IMAGE=path
+#                                        (default: beside the program, .img); an .img as PROGRAM is copied
 #   make echo                            a TCP echo server on 127.0.0.1:6800 for NETTEST
 #   make mcp                             the AT in a window for an AI agent: tools/at_mcp.py (MCP,
 #                                        from .mcp.json) drives it - keys, screen, memory, breakpoints
@@ -42,7 +44,7 @@ endif
 # the keys make shot plays: KEYS, then the final step (KEYS given on the command line can't be changed here)
 SHOT_KEYS = $(if $(SHOT_MS),$(if $(strip $(KEYS)),$(KEYS); )step $(SHOT_MS),$(KEYS))
 
-.PHONY: all run shot echo mcp clean check
+.PHONY: all run shot echo mcp clean check disk
 
 all: build/samples.img
 
@@ -99,3 +101,15 @@ check:
 
 clean:
 	rm -rf build/samples build/samples.img build/vm build/shot.png build/shot.txt
+
+# make disk: the program alone on a 1.2 MB disk (the AT's drive B:), for a real drive, a Gotek or
+# a FujiNet. mtools write a DOS FAT12 disk; the name stays as it is (8.3, capitals).
+IMAGE  ?= $(basename $(PROGRAM)).img
+disk:
+	@[ -f '$(PROGRAM)' ] || { echo "make disk: PROGRAM=file is missing or does not exist"; exit 2; }
+	@mkdir -p '$(dir $(IMAGE))'
+	@if [ '$(suffix $(PROGRAM))' = .img ]; then [ '$(abspath $(PROGRAM))' = '$(abspath $(IMAGE))' ] || cp '$(PROGRAM)' '$(IMAGE)'; else \
+	  n=$$(basename '$(PROGRAM)' | tr a-z A-Z); \
+	  rm -f '$(IMAGE)' && mformat -C -f 1200 -v "$$(printf '%.11s' "$${n%.*}")" -i '$(IMAGE)' :: && \
+	  mcopy -i '$(IMAGE)' '$(PROGRAM)' "::/$$n"; fi
+	@echo "disk image: $(IMAGE)"
