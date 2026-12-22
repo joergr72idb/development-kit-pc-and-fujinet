@@ -28,6 +28,13 @@
     "give_as": { "variable": "PROGRAM", "value": "{file}", "old_variable": "DISK",
                  "note": "a 1.2 MB disk image in B:; with AUTORUN.BAT on it the program starts by itself" }
   },
+  "memory": {
+    "read": "watcom-map",
+    "areas": [
+      { "name": "code", "size": 65536, "note": "small model (wcc -ms): all code in one 64 KB segment (the CODE class segments in the wlink map)" },
+      { "name": "data", "size": 65536, "note": "small model: data, BSS and stack share DGROUP, one 64 KB segment (its size in the wlink map); the AT has 512 KB base memory, DOS takes part of it" }
+    ]
+  },
   "commands": {
     "check": "make check",
     "build": "make",
