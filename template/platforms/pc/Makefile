@@ -21,7 +21,12 @@ endif
 WATCOM  ?= $(firstword $(wildcard $(DEV)/opt/watcom $(DEV)/src/ow2/rel))
 export WATCOM
 export INCLUDE := $(WATCOM)/h
-export PATH := $(WATCOM)/binl64:$(WATCOM)/binl:$(PATH)
+# Open Watcom host tools: Linux binl64/binl, macOS armo64 (Apple Silicon) / bino64 (Intel)
+export PATH := $(WATCOM)/binl64:$(WATCOM)/binl:$(WATCOM)/armo64:$(WATCOM)/bino64:$(PATH)
+# the tools by full path: macOS's make 3.81 runs simple commands with the old PATH
+WBIN    := $(firstword $(wildcard $(WATCOM)/binl64 $(WATCOM)/armo64 $(WATCOM)/bino64 $(WATCOM)/binl))
+WCC     := $(WBIN)/wcc
+WLINK   := $(WBIN)/wlink
 SHOT_MS ?=
 KEYS    ?=
 
@@ -41,11 +46,11 @@ all: $(PROG)
 build:
 	mkdir -p $@
 build/core_%.obj: ../../core/%.c $(HDRS) | build
-	wcc $(CFLAGS) -fo=$@ $<
+	$(WCC) $(CFLAGS) -fo=$@ $<
 build/platform.obj: platform.c $(HDRS) | build
-	wcc $(CFLAGS) -fo=$@ $<
+	$(WCC) $(CFLAGS) -fo=$@ $<
 build/$(UNAME).EXE: $(OBJS)
-	wlink OPTION quiet SYSTEM dos NAME $@ FILE $(subst $(space),$(comma),$(strip $(OBJS))) OPTION map=build/$(NAME).map
+	$(WLINK) OPTION quiet SYSTEM dos NAME $@ FILE $(subst $(space),$(comma),$(strip $(OBJS))) OPTION map=build/$(NAME).map
 
 $(PROG): build/$(UNAME).EXE
 	rm -f $@

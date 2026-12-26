@@ -129,7 +129,7 @@ class Gdb:
             self.s = socket.create_connection(("127.0.0.1", GDB_PORT), timeout=5)
         except OSError:
             raise ToolError(f"no GDB stub on 127.0.0.1:{GDB_PORT} (86Box built without -DGDBSTUB=ON? "
-                            "run tools/setup-linux.sh 86box)")
+                            "run tools/setup-linux.sh 86box, macOS: setup-macos.sh)")
         self.buf = b""
         self.running = False     # connecting pauses the CPU
         self.s.sendall(b"+")     # as gdb does: 86Box's stub sends its first reply only after it

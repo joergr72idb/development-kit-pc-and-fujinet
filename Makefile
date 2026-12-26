@@ -21,12 +21,19 @@
 #                                        from .mcp.json) drives it - keys, screen, memory, breakpoints
 #                                        (GDB stub on 127.0.0.1:12345). MCP_HIDDEN=1: no window
 
+DARWIN := $(filter Darwin,$(shell uname -s))
+SETUP  := tools/setup-$(if $(DARWIN),macos,linux).sh
+# Open Watcom's host tools: binl64 on Linux, armo64 / bino64 on Apple Silicon / Intel Macs
+WBIN   := $(if $(DARWIN),$(if $(filter arm64,$(shell uname -m)),armo64,bino64),binl64)
 WATCOM := $(CURDIR)/opt/watcom
 FNLIB  := $(CURDIR)/opt/fujinet-lib
 export WATCOM
 export INCLUDE := $(WATCOM)/h
 export EDPATH := $(WATCOM)/eddat
-export PATH := $(WATCOM)/binl64:$(PATH)
+export PATH := $(WATCOM)/$(WBIN):$(PATH)
+# full paths: macOS's make 3.81 runs simple commands with the old PATH
+WCC    := $(WATCOM)/$(WBIN)/wcc
+WLINK  := $(WATCOM)/$(WBIN)/wlink
 
 CFLAGS := -q -0 -bt=dos -ms -ox -s -I$(FNLIB)/include
 DISK   ?= $(CURDIR)/build/samples.img
@@ -56,12 +63,12 @@ all: build/samples.img
 # one program per C file: samples/hello.c -> build/samples/HELLO.EXE
 build/samples/%.obj: samples/%.c
 	@mkdir -p build/samples
-	wcc $(CFLAGS) -fo=$@ $<
+	$(WCC) $(CFLAGS) -fo=$@ $<
 
 build/samples/HELLO.EXE: build/samples/hello.obj
 build/samples/NETTEST.EXE: build/samples/nettest.obj
 build/samples/HELLO.EXE build/samples/NETTEST.EXE:
-	wlink OPTION quiet OPTION map=$(@:.EXE=.map) SYSTEM dos NAME $@ FILE $< LIBRARY $(FNLIB)/libfujinet.msdos.a
+	$(WLINK) OPTION quiet OPTION map=$(@:.EXE=.map) SYSTEM dos NAME $@ FILE $< LIBRARY $(FNLIB)/libfujinet.msdos.a
 
 build/samples.img: build/samples/HELLO.EXE build/samples/NETTEST.EXE
 	rm -f $@
@@ -96,26 +103,26 @@ echo:
 # make versions: what this kit has built on this computer, one "name: version" line per part
 # (git checkouts in src/, versions in download names, tools from apt/brew) - for bug reports
 versions:
-	@tools/versions.sh 'FreeDOS=grep -m1 ^FREEDOS_VER= tools/setup-linux.sh'
+	@tools/versions.sh 'FreeDOS=grep -m1 ^FREEDOS_VER= $(SETUP)'
 
 check:
 	@ok=1; \
 	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
 	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
 	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
-	need '$(WATCOM)/binl64/wcc' 'Open Watcom wcc' 'tools/setup-linux.sh watcom'; \
-	need '$(WATCOM)/binl64/wlink' 'Open Watcom wlink' 'tools/setup-linux.sh watcom'; \
-	need '$(FNLIB)/libfujinet.msdos.a' 'fujinet-lib' 'tools/setup-linux.sh fujinet-lib'; \
-	need '$(CURDIR)/opt/fujinet-dos/fujinet.sys' 'FUJINET.SYS' 'tools/setup-linux.sh fujinet-sys'; \
-	need '$(CURDIR)/opt/fujinet-pc/fujinet' 'FujiNet-PC' 'tools/setup-linux.sh fujinet-pc'; \
-	need '$(CURDIR)/opt/86box/bin/86Box' '86Box' 'tools/setup-linux.sh 86box'; \
-	need '$(CURDIR)/opt/86box/roms/machines/ibmat/BIOS_5170_15NOV85_U27.BIN' 'IBM AT BIOS U27' 'put your own copy into roms/, then tools/setup-linux.sh roms'; \
-	need '$(CURDIR)/opt/86box/roms/machines/ibmat/BIOS_5170_15NOV85_U47.BIN' 'IBM AT BIOS U47' 'put your own copy into roms/, then tools/setup-linux.sh roms'; \
-	need '$(CURDIR)/opt/86box/roms/video/mda/mda.rom' 'MDA character ROM' 'put your own copy into roms/, then tools/setup-linux.sh roms'; \
-	need '$(CURDIR)/opt/freedos/boot120.img' 'FreeDOS boot disk' 'tools/setup-linux.sh freedos'; \
-	cmd 'mformat' 'sudo apt install mtools'; \
-	cmd 'mcopy' 'sudo apt install mtools'; \
-	cmd 'python3' 'sudo apt install python3'; \
+	need '$(WATCOM)/$(WBIN)/wcc' 'Open Watcom wcc' '$(SETUP) watcom'; \
+	need '$(WATCOM)/$(WBIN)/wlink' 'Open Watcom wlink' '$(SETUP) watcom'; \
+	need '$(FNLIB)/libfujinet.msdos.a' 'fujinet-lib' '$(SETUP) fujinet-lib'; \
+	need '$(CURDIR)/opt/fujinet-dos/fujinet.sys' 'FUJINET.SYS' '$(SETUP) fujinet-sys'; \
+	need '$(CURDIR)/opt/fujinet-pc/fujinet' 'FujiNet-PC' '$(SETUP) fujinet-pc'; \
+	need '$(CURDIR)/opt/86box/bin/86Box' '86Box' '$(SETUP) 86box'; \
+	need '$(CURDIR)/opt/86box/roms/machines/ibmat/BIOS_5170_15NOV85_U27.BIN' 'IBM AT BIOS U27' 'put your own copy into roms/, then $(SETUP) roms'; \
+	need '$(CURDIR)/opt/86box/roms/machines/ibmat/BIOS_5170_15NOV85_U47.BIN' 'IBM AT BIOS U47' 'put your own copy into roms/, then $(SETUP) roms'; \
+	need '$(CURDIR)/opt/86box/roms/video/mda/mda.rom' 'MDA character ROM' 'put your own copy into roms/, then $(SETUP) roms'; \
+	need '$(CURDIR)/opt/freedos/boot120.img' 'FreeDOS boot disk' '$(SETUP) freedos'; \
+	cmd 'mformat' '$(if $(DARWIN),brew,sudo apt) install mtools'; \
+	cmd 'mcopy' '$(if $(DARWIN),brew,sudo apt) install mtools'; \
+	cmd 'python3' '$(if $(DARWIN),xcode-select --install,sudo apt install python3)'; \
 	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:

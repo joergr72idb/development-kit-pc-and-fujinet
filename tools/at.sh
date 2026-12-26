@@ -13,13 +13,16 @@
 # here if it is not running yet, and stopped again at the end.
 set -e
 
+# macOS: SDL3 (behind sdl2-compat) gives every window OpenGL by default, which SDL's offscreen
+# driver cannot create - SDL_VIDEO_EXTERNAL_CONTEXT=1 turns that default off
+if [ "$(uname -s)" = Darwin ]; then export SDL_VIDEO_EXTERNAL_CONTEXT=1; fi
 K="$(cd "$(dirname "$0")/.." && pwd)"
 OPT="$K/opt"; VM="$K/build/vm"; S="$VM/at.sock"
 MODE="${1:-run}"; DISK="${2:-$K/build/samples.img}"; KEYS="${3:-}"
 BPS="${BPS:-115200}"
 [ -f "$DISK" ] || { echo "no disk image: $DISK (make first)"; exit 1; }
 [ -s "$OPT/86box/roms/machines/ibmat/BIOS_5170_15NOV85_U27.BIN" ] || {
-    echo "no IBM AT ROMs: put your own copies into roms/, then tools/setup-linux.sh roms (see README)"; exit 1; }
+    echo "no IBM AT ROMs: put your own copies into roms/, then tools/setup-linux.sh roms (macOS: setup-macos.sh) (see README)"; exit 1; }
 mkdir -p "$VM/nvr" "$K/build/logs"
 
 # A: FreeDOS's boot floppy without its installer, with our CONFIG/AUTOEXEC and FUJINET.SYS
@@ -38,11 +41,15 @@ python3 "$K/tools/at_cmos.py" "$VM/nvr/ibm5170_111585.nvr"
 
 # FujiNet-PC, unless one is already listening
 FNPID=""
-if ! ss -ltn | grep -q '127.0.0.1:1987 '; then
+listening() {   # is FujiNet-PC's BoIP port open? (ss on Linux, lsof on macOS)
+    if command -v ss >/dev/null; then ss -ltn | grep -q '127.0.0.1:1987 '
+    else lsof -nP -iTCP@127.0.0.1:1987 -sTCP:LISTEN >/dev/null 2>&1; fi
+}
+if ! listening; then
     ( cd "$OPT/fujinet-pc" && exec ./fujinet -u http://127.0.0.1:8012 -c fnconfig.ini ) \
         > "$K/build/logs/fujinet-pc-run.log" 2>&1 &
     FNPID=$!
-    for i in 1 2 3 4 5 6 7 8 9 10; do ss -ltn | grep -q '127.0.0.1:1987 ' && break; sleep 0.5; done
+    for i in 1 2 3 4 5 6 7 8 9 10; do listening && break; sleep 0.5; done
 fi
 stop_fn() { [ -n "$FNPID" ] && kill "$FNPID" 2>/dev/null; true; }
 trap stop_fn EXIT INT TERM

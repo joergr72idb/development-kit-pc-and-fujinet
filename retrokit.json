@@ -29,7 +29,7 @@
   ],
   "setup": {
     "linux": "tools/setup-linux.sh",
-    "macos": null,
+    "macos": "tools/setup-macos.sh",
     "parts": ["watcom", "fujinet-lib", "fujinet-sys", "fujinet-pc", "86box", "roms", "freedos"]
   },
   "program": {

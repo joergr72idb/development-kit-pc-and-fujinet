@@ -55,6 +55,21 @@ Toolchain only - real programs live in their own project folders and point to th
   keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 - `make new` (2026-12-22): `template/core/` is a copy of the Retro Workbench's `template/core/` (its `tools/sync-template.sh` writes it, its unit test checks it): change it there, not here. `template/platforms/*/` is this kit's own.
 
+## macOS (2026-12-26)
+
+- `tools/setup-macos.sh` (Homebrew). Watcom: `OWTOOLS=CLANG`, host tools in `rel/armo64` (Intel: bino64);
+  the Makefile has `WBIN` and calls `$(WCC)`/`$(WLINK)` by full path - Apple's make 3.81 execs simple
+  recipe lines with the old PATH ("wcc: No such file"). The template's Makefile does the same (WBIN =
+  first of binl64/armo64/bino64/binl). Projects built with the kit need the same (e.g. quest-of-the-four/clients/dos).
+- 86Box: `-DCMAKE_PREFIX_PATH`/`-I` openal-soft (Apple's OpenAL.framework has OpenAL/al.h, 86Box wants AL/al.h).
+  CMake builds 86Box.app and the binary must stay in it: getDefaultROMPath (unix/macOSXGlue.m) uses the bundle
+  ID and throws NSInvalidArgumentException without one. opt/86box/86Box.app + bin/86Box = exec wrapper.
+  It creates ~/Library/Application Support/<bundle id>/roms (empty; -R still wins).
+- at.sh: `listening()` = ss on Linux, lsof on macOS (FujiNet-PC's BoIP port 1987).
+- FujiNet-PC: build.sh passes on macOS (tests too); the extra `--target fujinet`/`dist` step needs the venv's
+  bin on PATH (`python` in CMakeFiles/build_version). at.sh sets SDL_VIDEO_EXTERNAL_CONTEXT=1 on macOS.
+- Tested on macOS 2026-12-26: make shot with HELLO and NETTEST (+ make echo). make run (window) not yet.
+
 ## Reference library (local, never in git)
 
 - Before stating registers, addresses, timings or ROM/BIOS/OS calls, search the private reference

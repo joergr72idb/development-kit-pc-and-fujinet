@@ -6,7 +6,7 @@
 > fine - thanks for stopping by!
 
 C programs for DOS PCs that talk to the network through a **FujiNet on the serial port**, and an
-emulated **IBM AT** to run them on, all on Linux.
+emulated **IBM AT** to run them on, on Linux or macOS.
 
 ![HELLO and NETTEST on the emulated IBM AT](docs/screenshot.png)
 
@@ -42,6 +42,15 @@ in `build/logs/`). Open Watcom takes the longest (about an hour). Only FreeDOS's
 downloaded. `tools/setup-linux.sh 86box` (or `watcom`, `fujinet-lib`, `fujinet-sys`, `fujinet-pc`,
 `roms`, `freedos`) builds one part again.
 
+On macOS (Apple Silicon, macOS 27, tested 2026-12-26) run `tools/setup-macos.sh` instead: it installs
+the Homebrew packages itself and builds the same pinned versions. Differences: Open Watcom's host tools
+are in `opt/watcom/armo64` (Intel Macs: `bino64`; the Makefile picks the folder and calls `wcc`/`wlink` by
+full path, because macOS's make 3.81 ignores a changed PATH for simple commands), 86Box uses Homebrew's
+openal-soft and stays in the app bundle CMake makes (`opt/86box/bin/86Box` starts it; on its first
+start 86Box creates an empty `~/Library/Application Support/<its bundle id>/roms`), and FujiNet-PC's
+last build step runs with its own venv on PATH (macOS has no `python`). Tested: `make`, `make shot`
+with HELLO and with NETTEST against `make echo` (open, send, answer, close).
+
 ### ROMs: you must get them yourself
 
 The emulated AT needs IBM's ROMs. They are copyrighted by IBM, so the kit neither contains nor
@@ -54,7 +63,7 @@ these three files into the folder `roms/` of the kit (it is in `.gitignore`, nev
 | `BIOS_5170_15NOV85_U47.BIN` | IBM 5170 BIOS, 15 Nov 1985, odd bytes (U47) |
 | `mda.rom` | IBM MDA/CGA character ROM |
 
-The names are the ones 86Box uses. Then `tools/setup-linux.sh roms` copies them to
+The names are the ones 86Box uses. Then `tools/setup-linux.sh roms` (macOS: `setup-macos.sh roms`) copies them to
 `opt/86box/roms/`. Without them the setup builds everything else, and `make run`/`make shot`
 stop with a message.
 
