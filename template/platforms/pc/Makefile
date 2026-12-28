@@ -50,7 +50,7 @@ build/core_%.obj: ../../core/%.c $(HDRS) | build
 build/platform.obj: platform.c $(HDRS) | build
 	$(WCC) $(CFLAGS) -fo=$@ $<
 build/$(UNAME).EXE: $(OBJS)
-	$(WLINK) OPTION quiet SYSTEM dos NAME $@ FILE $(subst $(space),$(comma),$(strip $(OBJS))) OPTION map=build/$(NAME).map
+	$(WLINK) OPTION quiet SYSTEM dos NAME $@ FILE $(subst $(space),$(comma),$(strip $(OBJS))) OPTION statics OPTION map=build/$(NAME).map
 
 $(PROG): build/$(UNAME).EXE
 	rm -f $@

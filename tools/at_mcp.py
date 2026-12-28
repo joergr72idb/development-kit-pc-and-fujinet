@@ -276,7 +276,8 @@ def image_at(at, path, load_seg, n=256):
 
 def find_image(at, path):
     img, relocs = exe_image(path)
-    probe = [(i, img[i]) for i in range(min(64, len(img))) if i not in relocs]
+    # not the first 16 bytes: Watcom's startup has patched them in a running program (see image_at)
+    probe = [(i, img[i]) for i in range(0x10, min(0x100, len(img))) if i not in relocs]
     top = struct.unpack("<H", at.read(0x413, 2))[0] * 64
     mem = at.read(0, top * 16)
     first_i, first_b = probe[0]

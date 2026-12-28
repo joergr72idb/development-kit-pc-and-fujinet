@@ -218,6 +218,9 @@ the project folder; from anywhere else: `make DEV=/path/to/this/kit`.
 The program is a 1.2 MB floppy (`NAME.img`) whose `AUTORUN.BAT` starts `NAME.EXE`. Text goes through
 DOS, keys through the BIOS (cursor keys and Del by their scan codes); 80 x 25 columns.
 
+`make` also writes Open Watcom's map, `build/NAME.map`, with static variables (`OPTION statics`). The Retro
+Workbench's inspector reads it; for an agent on `make mcp`: `load_map` with that file.
+
 ## Disk images: `make disk`
 
 ```sh
