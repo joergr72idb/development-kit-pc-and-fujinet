@@ -1,19 +1,62 @@
 /* The PC's machine layer: the rp_ calls of retro_platform.h, through DOS (text) and the BIOS
  * (screen mode, keyboard). DOS scrolls by itself. */
 #include <stdio.h>
+#include <stdlib.h>
+#include <conio.h>
 #include <dos.h>
 #include <bios.h>
 #include "retro_platform.h"
 
+/* The cursor keys and SPACE as a joystick: the BIOS tells which keys were typed, not which are held.
+   So look at each scan code before the BIOS gets it (INT 9, bit 7 = let go). */
+static volatile unsigned char held;     /* bits 0-3 up, down, left, right, bit 4 SPACE */
+static void (__interrupt __far *old_int9)();
+
+static void __interrupt __far key_seen(void)
+{
+    unsigned char c = inp(0x60), bit = 0;
+
+    switch (c & 0x7F) {
+    case 0x48: bit = 0x01; break;
+    case 0x50: bit = 0x02; break;
+    case 0x4B: bit = 0x04; break;
+    case 0x4D: bit = 0x08; break;
+    case 0x39: bit = 0x10; break;
+    }
+    if (c & 0x80)
+        held &= ~bit;
+    else
+        held |= bit;
+    _chain_intr(old_int9);
+}
+
+/* CTRL + C would end the program and leave INT 9 pointing at it: do nothing instead (DOS puts its
+   own INT 23h back when a program ends) */
+static void __interrupt __far ctrl_c(void)
+{
+}
+
+static void restore(void)
+{
+    if (old_int9) {
+        _dos_setvect(9, old_int9);
+        old_int9 = 0;
+    }
+}
+
 unsigned char rp_init(void)
 {
+    old_int9 = _dos_getvect(9);
+    _dos_setvect(0x23, ctrl_c);
+    _dos_setvect(9, key_seen);
+    atexit(restore);
     rp_clear();
     return RP_OK | RP_NO_NETWORK;       /* no network calls in this start; fujinet-lib adds them */
 }
 
 void rp_exit(void)
 {
-    /* nothing to undo: DOS goes on in the same text mode */
+    restore();                          /* the keyboard; DOS goes on in the same text mode */
 }
 
 void rp_clear(void)
@@ -71,4 +114,98 @@ unsigned char rp_wait_key(void)
         k = key_code(_bios_keybrd(_KEYBRD_READ));
     while (k == RP_KEY_NONE);           /* F keys and the like: wait on */
     return k;
+}
+
+/* straight into the screen memory: no cursor, no scrolling */
+void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char width)
+{
+    unsigned int seg = *(unsigned int __far *)MK_FP(0x40, 0x63) == 0x3B4 ? 0xB000 : 0xB800;
+    unsigned char __far *p;
+
+    if (row >= RP_ROWS)
+        return;
+    p = MK_FP(seg, ((unsigned int)row * RP_COLS + col) * 2);
+    for (; width && col < RP_COLS; --width, ++col) {
+        *p++ = *s ? *s++ : ' ';
+        *p++ = 0x07;                    /* light grey on black, as DOS writes */
+    }
+}
+
+/* the BIOS timer at 0040:006C, 18.2 ticks a second: back to 0 at midnight, after 1800B0h ticks */
+unsigned int rp_clock(void)
+{
+    static unsigned long last;
+    static unsigned int days;
+    unsigned long t;
+
+    _disable();
+    t = *(volatile unsigned long __far *)MK_FP(0x40, 0x6C);
+    _enable();
+    if (t < last)
+        days += 0x00B0;
+    last = t;
+    return (unsigned int)t + days;
+}
+
+/* The game port: write anything to 201h, then bits 0 (x) and 1 (y) stay 1 for a time that grows
+   with the stick's position. The first call measures the centre; without a joystick the bits never
+   fall. */
+static void game_port(unsigned int *x, unsigned int *y)
+{
+    unsigned int n = 0;
+    unsigned char v;
+
+    *x = *y = 0;
+    _disable();
+    outp(0x201, 0);
+    do {
+        v = inp(0x201);
+        if (v & 1) ++*x;
+        if (v & 2) ++*y;
+    } while ((v & 3) && ++n < 3000);
+    _enable();
+}
+
+static unsigned char have_joystick = 2;         /* 2 = not looked yet */
+
+static unsigned char game_stick(void)
+{
+    static unsigned int x0, y0;
+    unsigned int x, y;
+
+    if (!have_joystick)
+        return 0;
+    game_port(&x, &y);
+    if (have_joystick == 2) {
+        x0 = x;
+        y0 = y;
+        have_joystick = x > 5 && x < 2900 && y > 5 && y < 2900;
+        return 0;
+    }
+    if (y < y0 / 2) return RP_KEY_UP;
+    if (y > y0 + y0 / 2) return RP_KEY_DOWN;
+    if (x < x0 / 2) return RP_KEY_LEFT;
+    if (x > x0 + x0 / 2) return RP_KEY_RIGHT;
+    return 0;
+}
+
+unsigned char rp_stick(void)
+{
+    unsigned char j = game_stick();
+
+    if (j)
+        return j;
+    j = held;
+    if (j & 1) return RP_KEY_UP;
+    if (j & 2) return RP_KEY_DOWN;
+    if (j & 4) return RP_KEY_LEFT;
+    if (j & 8) return RP_KEY_RIGHT;
+    return 0;
+}
+
+unsigned char rp_fire(void)
+{
+    if (have_joystick == 2)
+        game_stick();
+    return (held & 0x10) != 0 || (have_joystick && !(inp(0x201) & 0x10));
 }
