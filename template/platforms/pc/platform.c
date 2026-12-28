@@ -54,9 +54,21 @@ unsigned char rp_init(void)
     return RP_OK | RP_NO_NETWORK;       /* no network calls in this start; fujinet-lib adds them */
 }
 
+static void cursor(unsigned int lines);
+
 void rp_exit(void)
 {
+    cursor(0x0607);
     restore();                          /* the keyboard; DOS goes on in the same text mode */
+}
+
+static void cursor(unsigned int lines)  /* first and last line; bit 13: none */
+{
+    union REGS r;
+
+    r.h.ah = 0x01;
+    r.w.cx = lines;
+    int86(0x10, &r, &r);
 }
 
 void rp_clear(void)
@@ -66,6 +78,7 @@ void rp_clear(void)
     r.h.ah = 0x00;
     r.h.al = 0x03;                      /* 80x25 colour text: also clears the screen */
     int86(0x10, &r, &r);
+    cursor(0x2000);
 }
 
 void rp_print(const char *s)
@@ -116,19 +129,82 @@ unsigned char rp_wait_key(void)
     return k;
 }
 
+static unsigned char attribute = 0x0F;
+
+void rp_colour(unsigned char c)
+{
+    static const unsigned char attributes[6] = { 0x0F, 0x0C, 0x0A, 0x0E, 0x0B, 0x0D };  /* bright, on black */
+
+    attribute = attributes[c];
+}
+
+/* CGA's characters are in a ROM: the pictures become signs of the PC's own character set (code page 437)
+   that suit this game */
+static unsigned char signs[128];
+
+void rp_shape(char code, const unsigned char *bits)
+{
+    static const char from[] = "<%>)#([*]'^+&=";
+    static const unsigned char to[] = { 0x11, 0x02, 0x10, ')', 0x0F, '(', 0xAE, 0x08, 0xAF, 0x07, 0x1E, 0xFE, 0xDB, 0xB1 };
+    unsigned char i;
+
+    (void)bits;
+    for (i = 0; from[i]; ++i)
+        if (from[i] == code)
+            signs[code] = to[i];
+}
+
 /* straight into the screen memory: no cursor, no scrolling */
 void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char width)
 {
     unsigned int seg = *(unsigned int __far *)MK_FP(0x40, 0x63) == 0x3B4 ? 0xB000 : 0xB800;
     unsigned char __far *p;
+    unsigned char c;
 
     if (row >= RP_ROWS)
         return;
     p = MK_FP(seg, ((unsigned int)row * RP_COLS + col) * 2);
     for (; width && col < RP_COLS; --width, ++col) {
-        *p++ = *s ? *s++ : ' ';
-        *p++ = 0x07;                    /* light grey on black, as DOS writes */
+        c = *s ? *s++ : ' ';
+        *p++ = c < 128 && signs[c] ? signs[c] : c;
+        *p++ = attribute;
     }
+}
+
+static unsigned int period(unsigned char note)  /* an octave up is half of it */
+{
+    static const unsigned int periods[12] = {   /* C2 to B2 */
+        18243, 17219, 16252, 15340, 14479, 13667, 12899, 12175, 11492, 10847, 10238, 9664 };
+    unsigned char octave = 0;
+
+    for (note -= RP_TONE_LOW; note >= 12; note -= 12)
+        ++octave;
+    return periods[note] >> octave;
+}
+
+/* the loudspeaker, driven by the timer chip's channel 2. It has no noise: a wild tone at every call */
+void rp_tone(unsigned char note)
+{
+    static unsigned char playing;
+    static unsigned int wild = 1;
+    unsigned int p;
+
+    if (note == playing && note != RP_NOISE)
+        return;
+    playing = note;
+    if (!note) {
+        outp(0x61, inp(0x61) & ~3);
+        return;
+    }
+    if (note == RP_NOISE) {
+        wild = wild * 25173 + 13849;
+        p = 3000 + (wild >> 3);
+    } else
+        p = period(note);
+    outp(0x43, 0xB6);
+    outp(0x42, p & 0xFF);
+    outp(0x42, p >> 8);
+    outp(0x61, inp(0x61) | 3);
 }
 
 /* the BIOS timer at 0040:006C, 18.2 ticks a second: back to 0 at midnight, after 1800B0h ticks */

@@ -54,6 +54,8 @@ Toolchain only - real programs live in their own project folders and point to th
 - `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
   keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 - `make new` (2026-12-22): `template/core/` is a copy of the Retro Workbench's `template/core/` (its `tools/sync-template.sh` writes it, its unit test checks it): change it there, not here. `template/platforms/*/` is this kit's own. Its wlink line has `OPTION statics` (2026-12-28): the map lists static variables too (`s` behind the address), for the workbench's inspector; the EXE is unchanged.
+- `make new` layer, colours/own characters/sound (2026-12-28, from the example game Solder Bugs): `rp_colour`,
+  `rp_shape`, `rp_tone`. Test: the workbench's `platform/test/show.c` (and `layer.c`) as core/main.c.
 - `find_program` must not compare the first 16 bytes of the code: Watcom's startup changes them in the running program (fixed 2026-12-28).
 
 ## macOS (2026-12-26)

@@ -205,14 +205,17 @@ writes a small C project that builds, runs and shoots at once:
 - `my-game/core/` - the program (`main.c`: says hello, counts keys until RETURN) and
   `retro_platform.h`, the calls it may use: `rp_init`, `rp_clear`, `rp_print`, `rp_text`
   (text at a fixed place), `rp_clock` (a clock, `RP_HZ` counts a second), `rp_key`, `rp_wait_key`,
-  `rp_stick` and `rp_fire` (joystick: the game port, or the cursor keys and SPACE held), `rp_exit`.
+  `rp_stick` and `rp_fire` (joystick: the game port, or the cursor keys and SPACE held), `rp_exit`,
+  and for games `rp_colour` (six colours), `rp_shape` (own characters) and `rp_tone` (sound).
+  Here: no own characters with CGA, sound: the loudspeaker.
   The rules for portable C on all the kits' compilers are in that file.
 - `my-game/platforms/pc/` - this machine's layer (`platform.c`, `platform.h`) and a `Makefile` with
   `make`, `make run`, `make shot`, `make disk`, `make clean` and `make program` (prints the program's path).
 
 `core/` is the same in every kit with `make new`. Run `make new DIR=../my-game` in another kit (e.g.
 `development-kit-c64-and-fujinet`) and `platforms/c64/` joins the project around the same core; files
-already in `core/` are kept. The project's Makefiles find the kit in `my-game/devkits/` or next to
+already in `core/` are kept (only a `retro_platform.h` from an older kit that you did not change is
+brought up to date, because the new machine needs its new calls). The project's Makefiles find the kit in `my-game/devkits/` or next to
 the project folder; from anywhere else: `make DEV=/path/to/this/kit`.
 
 The program is a 1.2 MB floppy (`NAME.img`) whose `AUTORUN.BAT` starts `NAME.EXE`. Text goes through
