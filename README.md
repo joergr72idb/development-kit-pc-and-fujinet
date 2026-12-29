@@ -193,6 +193,19 @@ A FujiNet with the RS232 firmware goes on that serial port. An original AT has a
 without a FIFO: if bytes get lost at 115200, try a lower `FUJI_BPS` (and the same speed in the
 FujiNet's settings).
 
+**A boot floppy for a PC with a 3.5" drive** - FreeDOS, the driver, the FujiNet DOS tools and one program of yours, so
+nothing has to be installed on the PC:
+
+```sh
+tools/bootfloppy.sh pc.img ../my-game/platforms/pc/build/MYGAME.EXE    # the program is optional
+BPS=19200 COM=2 tools/bootfloppy.sh pc.img                             # the menu's first choice
+```
+
+It makes a 1.44 MB image; the script's first lines show how to write it to a disk. The PC then offers a menu: FujiNet at that speed (by
+itself after 10 seconds), at another speed (115200, or 19200), or no FujiNet. If no FujiNet answers, the driver gives up
+after about a minute. Tested in QEMU (Pentium II, 19200 baud, with FujiNet-PC's RS232 build on the serial line), on a real
+PC not yet. `FRESET` is not on it: it needs NASM to build.
+
 ## A new project: `make new`
 
 ```sh

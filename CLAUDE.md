@@ -73,6 +73,13 @@ Toolchain only - real programs live in their own project folders and point to th
   bin on PATH (`python` in CMakeFiles/build_version). at.sh sets SDL_VIDEO_EXTERNAL_CONTEXT=1 on macOS.
 - Tested on macOS 2026-12-26: make shot with HELLO and NETTEST (+ make echo). make run (window) not yet.
 
+## Boot floppy for real PCs (2026-12-29)
+
+- `tools/bootfloppy.sh IMAGE [EXE]` (BPS, COM): `src/freedos/144m/x86BOOT.img` without its installer + fujinet.sys + the
+  fujinet-rs232 tools, built in a copy in `build/bootfloppy/` (delete `tools.ok` there after an update of the source).
+  Tested in QEMU: `-cpu pentium2 -drive if=floppy -chardev serial,path=PTY`, FujiNet-PC built as RS232 on the
+  other end of the pty pair; the text screen is `pmemsave 0xb8000 4000`.
+
 ## Reference library (local, never in git)
 
 - Before stating registers, addresses, timings or ROM/BIOS/OS calls, search the private reference
