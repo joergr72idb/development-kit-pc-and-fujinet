@@ -243,6 +243,10 @@ DOS, keys through the BIOS (cursor keys and Del by their scan codes); 80 x 25 co
 `make` also writes Open Watcom's map, `build/NAME.map`, with static variables (`OPTION statics`). The Retro
 Workbench's inspector reads it; for an agent on `make mcp`: `load_map` with that file.
 
+`build/NAME.lines` (since 2026-12-29) says which C line every address of the program belongs to: the Retro Workbench's
+inspector shows the line and takes `main.c:24` as a breakpoint. `tools/clines.py` writes it at every build, from `wcc -d1` and a second link;
+the program itself is the same without it.
+
 ## Disk images: `make disk`
 
 ```sh

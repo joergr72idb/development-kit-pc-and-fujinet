@@ -27,11 +27,13 @@ export PATH := $(WATCOM)/binl64:$(WATCOM)/binl:$(WATCOM)/armo64:$(WATCOM)/bino64
 WBIN    := $(firstword $(wildcard $(WATCOM)/binl64 $(WATCOM)/armo64 $(WATCOM)/bino64 $(WATCOM)/binl))
 WCC     := $(WBIN)/wcc
 WLINK   := $(WBIN)/wlink
+WDUMP   := $(WBIN)/wdump
 SHOT_MS ?=
 KEYS    ?=
 
 UNAME   := $(shell printf %s '$(NAME)' | tr a-z A-Z | cut -c1-8)
-CFLAGS  := -q -0 -bt=dos -ms -ox -s -I. -I../../core
+# -d1: which C line is where, for the Retro Workbench's inspector; the program is the same without it
+CFLAGS  := -q -0 -bt=dos -ms -ox -s -d1 -I. -I../../core
 # the network, when a C file in core/ includes rp_net.h
 include ../../core/rp_net.mk
 ifneq ($(NETWORK),)
@@ -58,6 +60,9 @@ build/platform.obj: platform.c $(HDRS) | build
 	$(WCC) $(CFLAGS) -fo=$@ $<
 build/$(UNAME).EXE: $(OBJS)
 	$(WLINK) OPTION quiet SYSTEM dos NAME $@ FILE $(subst $(space),$(comma),$(strip $(OBJS))) $(NETLIB) OPTION statics OPTION map=build/$(NAME).map
+	@$(WLINK) DEBUG WATCOM LINES OPTION quiet SYSTEM dos NAME build/lines.dbg FILE $(subst $(space),$(comma),$(strip $(OBJS))) $(NETLIB) OPTION statics > /dev/null; \
+	 python3 -I $(DEV)/tools/clines.py watcom build/$(NAME).lines $(WDUMP) build/lines.dbg \
+	   $(foreach c,$(CORE),$(c)=build/core_$(basename $(notdir $(c))).obj) platform.c=build/platform.obj || true
 
 $(PROG): build/$(UNAME).EXE
 	rm -f $@
