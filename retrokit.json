@@ -63,7 +63,7 @@
            "note": "1.2 MB DOS disk (mtools), drive B: in the AT: B: then NAME; an .img program is copied" },
   "shot": {
     "outputs": ["build/shot.png", "build/shot.txt"],
-    "shot_ms": { "variable": "SHOT_MS", "becomes": "a final step MS after the DOS prompt and KEYS" },
+    "shot_ms": { "variable": "SHOT_MS", "becomes": "a final step MS after the DOS prompt and KEYS", "keys_add": true },
     "fps": null,
     "frames_mean": "no frames: the run waits for the B:\\> prompt, then KEYS; time is moved on with 'step MS' / 'until MS TEXT' in KEYS",
     "keys": ["wait Nms", "type TEXT", "key NAME", "joy DIR", "step MS", "until MS TEXT", "key down/up SCANCODE", "86Box automation commands"],
