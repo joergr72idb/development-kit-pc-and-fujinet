@@ -51,6 +51,8 @@ Toolchain only - real programs live in their own project folders and point to th
   CP437 line characters as `-` `|` `+`, shades/blocks/symbols/accents as `#` (before: Unicode + control characters).
   `screen` (MCP screen_text, `until`) keeps the Unicode form. Graphics modes: 86Box's `text` fails, shot.txt stays empty.
   Tested with Quest's DOS client (CGA 40x25 text with tile characters).
+- `breakpoint` watch `write:ADDR` (2026-12-29) = the form of the Atari XL and C64 kits, for the workbench's inspector: GDB's Z2/Z3/Z4 at the linear
+  address; kept in `Gdb.watches` and in mcp-breakpoints.json as [type, address], removed like the breakpoints.
 - `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
   keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 - `make new` (2026-12-22): `template/core/` is a copy of the Retro Workbench's `template/core/` (its `tools/sync-template.sh` writes it, its unit test checks it): change it there, not here. `template/platforms/*/` is this kit's own. Its wlink line has `OPTION statics` (2026-12-28): the map lists static variables too (`s` behind the address), for the workbench's inspector; the EXE is unchanged.

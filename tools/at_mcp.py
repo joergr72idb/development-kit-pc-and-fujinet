@@ -134,6 +134,7 @@ class Gdb:
         self.s = None
         self.buf = b""
         self.bps = {}            # linear address -> label
+        self.watches = {}        # (GDB's type 2-4, linear address) -> name
         self.running = True      # as far as we know
         self.waiting = False     # a 'c' or 's' is waiting for its stop reply
 
@@ -151,8 +152,9 @@ class Gdb:
         self.s.sendall(b"+")     # as gdb does: 86Box's stub sends its first reply only after it
         self.packet("?")
         try:                     # left over from a session that ended without cleaning up
-            for lin in json.load(open(BP_FILE)):
-                self.packet(f"z1,{int(lin):x},1")
+            for b in json.load(open(BP_FILE)):
+                t, lin = b if isinstance(b, list) else (1, b)
+                self.packet(f"z{int(t)},{int(lin):x},1")
         except (OSError, ValueError):
             pass
         self.save()
@@ -161,7 +163,7 @@ class Gdb:
     def save(self):
         try:
             with open(BP_FILE, "w") as f:
-                json.dump(list(self.bps), f)
+                json.dump(list(self.bps) + [list(w) for w in self.watches], f)
         except OSError:
             pass
 
@@ -175,7 +177,10 @@ class Gdb:
                 self.wait_stop(5)
             for lin in list(self.bps):
                 self.packet(f"z1,{lin:x},1")
+            for t, lin in list(self.watches):
+                self.packet(f"z{t},{lin:x},1")
             self.bps.clear()
+            self.watches.clear()
             self.save()
             self.packet("D")
         except (OSError, ToolError):
@@ -440,14 +445,33 @@ class Session:
         self.at.cmd(f"memw {lin:#x} {hex.replace(' ', '')}")
         return f"wrote {len(hex.replace(' ', '')) // 2} bytes at {lin:#07x}"
 
-    def t_breakpoint(self, action, addr=None):
+    WATCH = {"write": 2, "read": 3, "access": 4}      # GDB's Z2, Z3, Z4
+
+    def t_breakpoint(self, action, addr=None, watch=None):
         if action == "list":
-            return {f"{a:#07x}": l for a, l in self.gdb.bps.items()} or "no breakpoints"
+            return {**{f"{a:#07x}": l for a, l in self.gdb.bps.items()},
+                    **{f"{k}:{a:#07x}": l for (t, a), l in self.gdb.watches.items()
+                       for k, v in self.WATCH.items() if v == t}} or "no breakpoints"
+        if watch is not None and action in ("add", "remove"):
+            m = re.match(r"\s*(read|write|access)\s*:\s*(.+?)\s*$", str(watch), re.I)
+            if not m:
+                raise ToolError("watch: read:ADDR, write:ADDR or access:ADDR")
+            kind, w = m[1].lower(), (self.WATCH[m[1].lower()], self.linear(m[2]))
         was_running = self.gdb.connect() or self.gdb.waiting
         if self.gdb.waiting:                     # the stub takes packets only while stopped
             self.gdb.interrupt()
             self.gdb.wait_stop(5)
-        if action == "add":
+        if watch is not None and action in ("add", "remove"):
+            self.gdb.packet(f"z{w[0]},{w[1]:x},1")
+            self.gdb.watches.pop(w, None)
+            if action == "add":
+                r = self.gdb.packet(f"Z{w[0]},{w[1]:x},1")
+                if r != "OK":
+                    raise ToolError(f"the GDB stub refused it ({r})")
+                self.gdb.watches[w] = self.label(w[1]) or m[2]
+            self.gdb.save()
+            out = f"{'stops at' if action == 'add' else 'removed'} {kind}:{w[1]:#07x} ({self.label(w[1]) or m[2]})"
+        elif action == "add":
             lin = self.linear(addr)
             self.gdb.packet(f"z1,{lin:x},1")              # the stub refuses a duplicate (E22)
             r = self.gdb.packet(f"Z1,{lin:x},1")
@@ -465,7 +489,10 @@ class Session:
         elif action == "clear":
             for lin in list(self.gdb.bps):
                 self.gdb.packet(f"z1,{lin:x},1")
+            for t, lin in list(self.gdb.watches):
+                self.gdb.packet(f"z{t},{lin:x},1")
             self.gdb.bps.clear()
+            self.gdb.watches.clear()
             self.gdb.save()
             out = "all breakpoints removed"
         else:
@@ -664,7 +691,8 @@ TOOLS = [
     ("write_memory", "Writes hex bytes at addr (forms as read_memory).", {"addr": S, "hex": S},
      ["addr", "hex"]),
     ("breakpoint", "Hardware breakpoints through 86Box's GDB stub. action: add, remove, clear, list; "
-     "addr as read_memory.", {"action": S, "addr": S}, ["action"]),
+     "addr as read_memory; watch (read:ADDR, write:ADDR, access:ADDR) stops when memory is read or written there.",
+     {"action": S, "addr": S, "watch": S}, ["action"]),
     ("wait_for_stop", "Waits until a breakpoint stops the CPU (real time, timeout_ms); returns the "
      "registers.", {"timeout_ms": I}, []),
     ("continue", "Lets the CPU run on after a stop.", {}, []),
