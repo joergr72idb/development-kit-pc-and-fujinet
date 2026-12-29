@@ -80,6 +80,8 @@ Toolchain only - real programs live in their own project folders and point to th
   Tested in QEMU: `-cpu pentium2 -drive if=floppy -chardev serial,path=PTY`, FujiNet-PC built as RS232 on the
   other end of the pty pair; the text screen is `pmemsave 0xb8000 4000`.
 
+- `make new` network (2026-12-29): `core/rp_net.h/.c/.mk`; `rp_net.mk` sets NETWORK when a core file includes rp_net.h and rewrites `build/network` when that changes. Test: the workbench's `platform/test/net.c` as core/main.c with `net_server.py`.
+
 ## Reference library (local, never in git)
 
 - Before stating registers, addresses, timings or ROM/BIOS/OS calls, search the private reference
