@@ -81,6 +81,7 @@ Toolchain only - real programs live in their own project folders and point to th
   other end of the pty pair; the text screen is `pmemsave 0xb8000 4000`.
 
 - `make new` network (2026-12-29): `core/rp_net.h/.c/.mk`; `rp_net.mk` sets NETWORK when a core file includes rp_net.h and rewrites `build/network` when that changes. Test: the workbench's `platform/test/net.c` as core/main.c with `net_server.py`.
+- at_mcp.py `step` over (2026-12-29): `call_length` reads the instruction's bytes (no disassembler here), then a temporary breakpoint behind it.
 
 ## Reference library (local, never in git)
 

@@ -141,7 +141,7 @@ tools. While it runs, `make run` and `make shot` cannot open their own GDB stub 
 |---|---|
 | `screen_text`, `screenshot`, `type_text`, `press_key`, `run_ms`, `wait_for_text` | the AT as a user sees it |
 | `registers`, `read_memory`, `write_memory` | addresses as `segment:offset` (hex), `0x` linear, or a C name |
-| `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | hardware breakpoints at linear addresses (CS*16+IP) |
+| `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | hardware breakpoints at linear addresses (CS*16+IP); `step` with `over`: a call or `int` as one step |
 | `load_map`, `run_program`, `find_program`, `set_load_segment` | C names from Watcom's map files (`make` writes `build/samples/NAME.map`) |
 | `dos_memory`, `fujinet_log`, `status`, `reset`, `quit` | DOS's memory blocks, FujiNet-PC's log, the machine |
 

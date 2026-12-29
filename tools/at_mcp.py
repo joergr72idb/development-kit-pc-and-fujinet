@@ -46,6 +46,22 @@ NAMED_KEYS = {"enter": 0x1C, "return": 0x1C, "esc": 0x01, "escape": 0x01, "space
               **{f"f{i}": 0x3A + i for i in range(1, 11)}}
 
 
+def call_length(b):
+    """length of the call, int or repeated string instruction (8086) at the start of b, 0 = another one"""
+    i = 0
+    while b[i] in (0x26, 0x2E, 0x36, 0x3E, 0xF0, 0xF2, 0xF3) and i < 4:
+        i += 1
+    if any(x in (0xF2, 0xF3) for x in b[:i]):
+        return i + 1
+    op = b[i]
+    if op in (0xE8, 0x9A, 0xCD, 0xCC):                       # call near, call far, int n, int 3
+        return i + {0xE8: 3, 0x9A: 5, 0xCD: 2, 0xCC: 1}[op]
+    if op == 0xFF and (b[i + 1] >> 3 & 7) in (2, 3):         # call through a register or memory
+        mod, rm = b[i + 1] >> 6, b[i + 1] & 7
+        return i + 2 + (2 if mod == 2 or (mod == 0 and rm == 6) else 1 if mod == 1 else 0)
+    return 0
+
+
 class ToolError(Exception):
     pass
 
@@ -488,12 +504,17 @@ class Session:
             self.gdb.wait_stop(5)
         return self.regs()
 
-    def t_step(self, count=1):
+    def t_step(self, count=1, over=False):
         self.gdb.connect()
         if self.gdb.waiting:
             raise ToolError("the machine is running: pause first")
         for _ in range(int(count)):
             lin = int(self.regs()["linear_pc"], 16)
+            n = call_length(self.at.read(lin, 8)) if over else 0
+            if n:
+                if not self.run_to(lin + n):
+                    return {"note": "the call did not return within 5 s - paused", **self.regs()}
+                continue
             on_bp = lin in self.gdb.bps
             if on_bp:
                 self.gdb.packet(f"z1,{lin:x},1")
@@ -504,6 +525,28 @@ class Session:
             if done is None:
                 raise ToolError("the step did not finish")
         return self.regs()
+
+    def run_to(self, lin):
+        """runs to an address (or a breakpoint before it); False: not there after 5 s, stopped where it is"""
+        had = lin in self.gdb.bps
+        if not had:
+            self.gdb.packet(f"z1,{lin:x},1")
+            if self.gdb.packet(f"Z1,{lin:x},1") != "OK":
+                raise ToolError("the GDB stub refused the breakpoint after the call")
+        here = int(self.regs()["linear_pc"], 16)
+        if here in self.gdb.bps:                 # a breakpoint on the call itself would stop again at once
+            self.gdb.packet(f"z1,{here:x},1")
+            self.gdb.resume(step=True)
+            self.gdb.wait_stop(5)
+            self.gdb.packet(f"Z1,{here:x},1")
+        self.gdb.resume()                        # not go(): it waits up to 2 s when the call is back at once
+        stopped = self.t_wait_for_stop(5000)["stopped"]
+        if not stopped:
+            self.gdb.interrupt()
+            self.gdb.wait_stop(5)
+        if not had:
+            self.gdb.packet(f"z1,{lin:x},1")
+        return stopped
 
     def t_wait_for_stop(self, timeout_ms=10000):
         if not self.gdb.s:
@@ -626,7 +669,8 @@ TOOLS = [
      "registers.", {"timeout_ms": I}, []),
     ("continue", "Lets the CPU run on after a stop.", {}, []),
     ("pause", "Stops the CPU (through the debugger) and returns the registers.", {}, []),
-    ("step", "Executes count instructions (CPU must be stopped).", {"count": I}, []),
+    ("step", "Executes count instructions (CPU must be stopped); over: a call, int or rep string instruction runs to "
+     "the next instruction.", {"count": I, "over": {"type": "boolean"}}, []),
     ("load_map", "Reads a Watcom map file (build/samples/NETTEST.map) for C names; the EXE next to it "
      "is used to find the program in memory.", {"map_path": S, "exe_path": S}, ["map_path"]),
     ("run_program", "Starts a DOS program at the prompt with breakpoints set before it runs: types "
