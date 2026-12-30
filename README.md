@@ -141,6 +141,8 @@ tools. While it runs, `make run` and `make shot` cannot open their own GDB stub 
 |---|---|
 | `screen_text`, `screenshot`, `type_text`, `press_key`, `run_ms`, `wait_for_text` | the AT as a user sees it |
 | `registers`, `read_memory`, `write_memory` | addresses as `segment:offset` (hex), `0x` linear, or a C name |
+| `set_register` | a 16-bit register or a flag (`C` `Z` `S` `I` `D` `O`), while stopped; `pc` = a linear address or a C name in the code segment of now |
+| `chips` | the CGA's 6845, timer and speaker, interrupt masks, COM1 and the BIOS's variables of the picture, with their meaning, as JSON. Only ports whose reading changes nothing are read; a running AT stops for less than a tenth of a second. Not to be had: the CGA's mode and colour ports (there is the BIOS's copy) and the timers' start values |
 | `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | hardware breakpoints at linear addresses (CS*16+IP); `watch`: `write:ADDR`, `read:ADDR`, `access:ADDR` stop when memory is written or read; `step` with `over`: a call or `int` as one step |
 | `load_map`, `run_program`, `find_program`, `set_load_segment` | C names from Watcom's map files (`make` writes `build/samples/NAME.map`) |
 | `dos_memory`, `fujinet_log`, `status`, `reset`, `quit` | DOS's memory blocks, FujiNet-PC's log, the machine |

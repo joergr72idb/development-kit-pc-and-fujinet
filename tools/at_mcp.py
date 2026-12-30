@@ -29,6 +29,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import at_chips  # noqa: E402  (what the chips' registers mean)
 from at import KEYS, SHIFTED, LSHIFT  # noqa: E402  (the kit's own typing table)
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -144,6 +145,7 @@ class Gdb:
             return False
         try:
             self.s = socket.create_connection(("127.0.0.1", GDB_PORT), timeout=5)
+            self.s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)     # else every small packet waits 40 ms
         except OSError:
             raise ToolError(f"no GDB stub on 127.0.0.1:{GDB_PORT} (86Box built without -DGDBSTUB=ON? "
                             "run tools/setup-linux.sh 86box, macOS: setup-macos.sh)")
@@ -204,6 +206,8 @@ class Gdb:
             if left <= 0:
                 return None
             self.s.settimeout(left)
+            if hasattr(socket, "TCP_QUICKACK"):              # the stub sends "+" and the answer apart: else 40 ms more
+                self.s.setsockopt(socket.IPPROTO_TCP, socket.TCP_QUICKACK, 1)
             try:
                 chunk = self.s.recv(4096)
             except socket.timeout:
@@ -430,6 +434,60 @@ class Session:
     def t_registers(self):
         return self.regs()
 
+    REGS = ("ax", "cx", "dx", "bx", "sp", "bp", "si", "di", "ip", "flags", "cs", "ss", "ds", "es")      # GDB's numbers
+    FLAGS = {"C": 0, "Z": 6, "S": 7, "I": 9, "D": 10, "O": 11}
+
+    def t_set_register(self, name, value):
+        """while the CPU stands still; pc: a linear address or a name, it has to be in the code segment of now"""
+        if not self.gdb.s or self.gdb.waiting:
+            raise ToolError("the machine is running: pause first")
+        now, flag = self.regs(), str(name).strip().upper()
+        n = str(name).strip().lower()
+        n = n[1:] if re.fullmatch(r"e[a-ds][xpi]", n) else n
+        text = str(value).strip().replace("$", "0x")
+        if n == "pc":
+            v = self.linear(text) - int(now["cs"]) * 16
+            if not 0 <= v <= 0xFFFF:
+                raise ToolError(f"pc: {text} is not in the code segment {int(now['cs']):04X}: set cs and ip")
+            n = "ip"
+        else:
+            if not re.fullmatch(r"0x[0-9a-fA-F]+|\d+", text):
+                raise ToolError(f"{name}: a number, please, like 0x12 or 18")
+            v = int(text, 0)
+        if flag in self.FLAGS:
+            if v not in (0, 1):
+                raise ToolError(f"{flag} is a flag: 0 or 1")
+            bit = 1 << self.FLAGS[flag]
+            n, v = "flags", int(now["eflags"]) & ~bit | (bit if v else 0)
+        if n not in self.REGS:
+            raise ToolError(f"no register {name}: pc, {', '.join(self.REGS)}, or a flag {' '.join(self.FLAGS)}")
+        if v > 0xFFFF:
+            raise ToolError(f"{name}: 0 to 0xFFFF")
+        if n == "ip":
+            v += int(now["cs"]) * 16                 # GDB's program counter in 86Box is the linear address
+        r = self.gdb.packet(f"P{self.REGS.index(n):x}={v.to_bytes(4, 'little').hex()}")
+        if r != "OK":
+            raise ToolError(f"the GDB stub refused it ({r})")
+        return self.regs()
+
+    def monitor(self, command):
+        r = self.gdb.packet("qRcmd," + command.encode().hex())
+        return "" if r == "OK" else bytes.fromhex(r).decode("ascii", "replace")
+
+    def t_chips(self):
+        was_running = self.gdb.connect() or self.gdb.waiting
+        if self.gdb.waiting:                     # the stub takes packets only while stopped
+            self.gdb.interrupt()
+            hit = self.gdb.wait_stop(5)
+            was_running = bool(hit) and not self.stop_reason(hit)
+        try:
+            chips = at_chips.chips(lambda p, n=1: [int(x, 16) for x in self.monitor(f"ib {p:x} {n}").split(":")[1].split()],
+                                   lambda p, v: self.monitor(f"ob {p:x} {v:x}"), self.at.read(0x400, 0x100))
+        finally:
+            if was_running:
+                self.go()
+        return {"state": "running" if was_running else "stopped", "chips": chips}
+
     def t_read_memory(self, addr, length=64):
         lin = self.linear(addr)
         data = self.at.read(lin, int(length))
@@ -456,21 +514,27 @@ class Session:
             m = re.match(r"\s*(read|write|access)\s*:\s*(.+?)\s*$", str(watch), re.I)
             if not m:
                 raise ToolError("watch: read:ADDR, write:ADDR or access:ADDR")
-            kind, w = m[1].lower(), (self.WATCH[m[1].lower()], self.linear(m[2]))
+            two = re.fullmatch(r"(.+)-((?:0x)?[0-9a-fA-F]+h?)", m[2])          # 0x44E-0x44F: a value of two bytes
+            first = self.linear(two[1] if two else m[2])
+            last = self.linear(two[2]) if two else first
+            if not first <= last < first + 16:
+                raise ToolError("watch: a range of 1 to 16 bytes, its first address first")
+            kind, w = m[1].lower(), [(self.WATCH[m[1].lower()], a) for a in range(first, last + 1)]
         was_running = self.gdb.connect() or self.gdb.waiting
         if self.gdb.waiting:                     # the stub takes packets only while stopped
             self.gdb.interrupt()
             self.gdb.wait_stop(5)
         if watch is not None and action in ("add", "remove"):
-            self.gdb.packet(f"z{w[0]},{w[1]:x},1")
-            self.gdb.watches.pop(w, None)
-            if action == "add":
-                r = self.gdb.packet(f"Z{w[0]},{w[1]:x},1")
-                if r != "OK":
-                    raise ToolError(f"the GDB stub refused it ({r})")
-                self.gdb.watches[w] = self.label(w[1]) or m[2]
+            for t, a in w:
+                self.gdb.packet(f"z{t},{a:x},1")
+                self.gdb.watches.pop((t, a), None)
+                if action == "add":
+                    r = self.gdb.packet(f"Z{t},{a:x},1")
+                    if r != "OK":
+                        raise ToolError(f"the GDB stub refused it ({r})")
+                    self.gdb.watches[(t, a)] = self.label(a) or m[2]
             self.gdb.save()
-            out = f"{'stops at' if action == 'add' else 'removed'} {kind}:{w[1]:#07x} ({self.label(w[1]) or m[2]})"
+            out = f"{'stops at' if action == 'add' else 'removed'} {kind}:{first:#07x}{f'-{last:#07x}' if two else ''} ({self.label(first) or m[2]})"
         elif action == "add":
             lin = self.linear(addr)
             self.gdb.packet(f"z1,{lin:x},1")              # the stub refuses a duplicate (E22)
@@ -500,6 +564,15 @@ class Session:
         if was_running:
             self.go()                            # it was running: let it run on
         return out
+
+    def stop_reason(self, r):
+        """the stub's stop reply in words ("T05watch:449;..."); "" when it only did what the pause asked for"""
+        m = re.search(r"(r|a|)watch:([0-9A-Fa-f]+);", r)
+        if m:
+            lin = int(m[2], 16)
+            does = {"": "written", "r": "read", "a": "read or written"}[m[1]]
+            return f"{at_chips.NAMES.get(lin) or self.label(lin) or 'memory'} ({lin:#07x}) is {does}"
+        return "breakpoint" if "break:" in r else "" if r.startswith("T02") else r[:3]
 
     def go(self):
         """continue; first over a breakpoint at the current address (it would stop again at once)"""
@@ -587,8 +660,9 @@ class Session:
             if r is not None:
                 regs = self.regs()
                 lin = int(regs["linear_pc"], 16)
-                return {"stopped": True, "reason": f"breakpoint {self.gdb.bps[lin]}"
-                        if lin in self.gdb.bps else r, **regs}
+                why = self.stop_reason(r)
+                return {"stopped": True, "reason": f"breakpoint {self.gdb.bps[lin]}" if lin in self.gdb.bps else why or "paused",
+                        **({"watch": why} if " is " in why else {}), **regs}
         return {"stopped": False, "note": "timed out; still running"}
 
     def t_load_map(self, map_path, exe_path=None):
@@ -688,10 +762,14 @@ TOOLS = [
     ("registers", "CPU registers, the linear PC and, with a map, the function it is in.", {}, []),
     ("read_memory", "Memory as a hex dump. addr: segment:offset in hex (1234:0010), linear (0x12340) "
      "or a name from the map (main, network_open).", {"addr": S, "length": I}, ["addr"]),
+    ("set_register", "Sets a register or a flag (0 or 1) while the CPU stands still. pc takes a linear address or a map name in the code "
+     "segment of now.", {"name": {"type": "string", "enum": ["pc", *Session.REGS, *Session.FLAGS]}, "value": S}, ["name", "value"]),
+    ("chips", "What is in the chips, with its meaning (JSON): the BIOS's variables of the picture, the CGA's 6845, timer and speaker, the "
+     "interrupt masks, COM1. Only ports whose reading changes nothing are read; a running CPU is stopped for a moment.", {}, []),
     ("write_memory", "Writes hex bytes at addr (forms as read_memory).", {"addr": S, "hex": S},
      ["addr", "hex"]),
     ("breakpoint", "Hardware breakpoints through 86Box's GDB stub. action: add, remove, clear, list; "
-     "addr as read_memory; watch (read:ADDR, write:ADDR, access:ADDR) stops when memory is read or written there.",
+     "addr as read_memory; watch (read:ADDR, write:ADDR, access:ADDR, or FIRST-LAST, up to 16 bytes) stops when memory is read or written there.",
      {"action": S, "addr": S, "watch": S}, ["action"]),
     ("wait_for_stop", "Waits until a breakpoint stops the CPU (real time, timeout_ms); returns the "
      "registers.", {"timeout_ms": I}, []),

@@ -53,6 +53,9 @@ Toolchain only - real programs live in their own project folders and point to th
   Tested with Quest's DOS client (CGA 40x25 text with tile characters).
 - `breakpoint` watch `write:ADDR` (2026-12-29) = the form of the Atari XL and C64 kits, for the workbench's inspector: GDB's Z2/Z3/Z4 at the linear
   address; kept in `Gdb.watches` and in mcp-breakpoints.json as [type, address], removed like the breakpoints.
+- `chips` + `set_register` (2026-12-30): tools/at_chips.py reads ports with the GDB stub's `monitor ib/ob PORT` (hex). Never read 3F8h, 3FAh, 3FDh, 3FEh: reading
+  them takes the byte or clears a bit. The divisor: DLAB on for a moment; timers: 8254 read-back, status only. GDB's eip (register 8) is the LINEAR address
+  in 86Box. TCP_NODELAY and TCP_QUICKACK are needed, else every packet takes 40 to 80 ms (chips: 4 s instead of 0.07). Test: `RWB_INSPECT=chips_pc tools/itest.sh`.
 - `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
   keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 - `make new` (2026-12-22): `template/core/` is a copy of the Retro Workbench's `template/core/` (its `tools/sync-template.sh` writes it, its unit test checks it): change it there, not here. `template/platforms/*/` is this kit's own. Its wlink line has `OPTION statics` (2026-12-28): the map lists static variables too (`s` behind the address), for the workbench's inspector; the EXE is unchanged.
