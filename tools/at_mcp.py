@@ -30,6 +30,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import at_chips  # noqa: E402  (what the chips' registers mean)
+import x86dis  # noqa: E402
 from at import KEYS, SHIFTED, LSHIFT  # noqa: E402  (the kit's own typing table)
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -498,6 +499,59 @@ class Session:
             lines.append(f"{lin + i:05X}  {chunk.hex(' '):<47}  {text}")
         return "\n".join(lines)
 
+    def reader(self, lin):
+        """rd(address) around lin, one read of the memory for all"""
+        start = max(0, lin - 16)
+        data = {start: self.at.read(start, 64)}
+
+        def rd(a):
+            for s, d in data.items():
+                if 0 <= a - s < len(d):
+                    return d[a - s]
+            data[a] = self.at.read(a, 256)
+            return data[a][0]
+        return rd
+
+    def t_disassemble(self, addr=None, count=16):
+        """linear addresses, bytes, Intel syntax; without addr from the program counter on"""
+        regs = self.regs()
+        cs, pc = int(regs["cs"]), int(regs["linear_pc"], 16)
+        a = pc if addr in (None, "") else self.linear(addr)
+        rd, out = self.reader(a), []
+        # offsets count from the code segment: the one of now, or the one of the function's name
+        if not 0 <= a - cs * 16 <= 0xFFFF:
+            cs = a >> 4 if self.load_seg is None else max([self.load_seg + s for s, _ in self.syms.values()
+                                                            if 0 <= a - (self.load_seg + s) * 16 <= 0xFFFF] or [a >> 4])
+        for _ in range(max(1, min(int(count), 500))):
+            if a > 0xFFFFF:
+                break
+            i = x86dis.dis(rd, a, a - cs * 16)
+            text = i.text
+            if i.target is not None:
+                to = cs * 16 + i.target
+                name = self.label(to)
+                text = f"{text.split(' ')[0]} {to:#07x}" + (f" ({name})" if name else "")
+            out.append(f"{a:05X}  {' '.join(f'{rd(a + k):02X}' for k in range(i.n)):<21} {text}")
+            a += i.n
+        return "\n".join(out)
+
+    def writer(self, reason, regs):
+        """", by the instruction at $xxxxx" for a watch: the CPU stands behind it (or in an interrupt that came in between)"""
+        m = re.search(r"(r|a|)watch:([0-9A-Fa-f]+);", reason)
+        if not m:
+            return ""
+        r = {k: int(regs[k]) & 0xFFFF for k in ("cs", "ds", "es", "ss")}
+        r.update({k: int(regs["e" + k]) & 0xFFFF for k in ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp")}, flags=int(regs["eflags"]))
+        kind = {"": "write", "r": "read", "a": "access"}[m[1]]
+        pc = int(regs["linear_pc"], 16)
+        at = x86dis.previous(self.reader(pc), pc, r["cs"], r, int(m[2], 16), kind)
+        if at is None:
+            ip, cs = struct.unpack("<HH", self.at.read(r["ss"] * 16 + r["sp"], 4))
+            back = cs * 16 + ip
+            if back > 16:
+                at = x86dis.previous(self.reader(back), back, cs, dict(r, cs=cs, sp=(r["sp"] + 6) & 0xFFFF), int(m[2], 16), kind)
+        return f", by the instruction at ${at:05X}" if at is not None else ""
+
     def t_write_memory(self, addr, hex):
         lin = self.linear(addr)
         self.at.cmd(f"memw {lin:#x} {hex.replace(' ', '')}")
@@ -661,6 +715,8 @@ class Session:
                 regs = self.regs()
                 lin = int(regs["linear_pc"], 16)
                 why = self.stop_reason(r)
+                if " is " in why:
+                    why += self.writer(r, regs)
                 return {"stopped": True, "reason": f"breakpoint {self.gdb.bps[lin]}" if lin in self.gdb.bps else why or "paused",
                         **({"watch": why} if " is " in why else {}), **regs}
         return {"stopped": False, "note": "timed out; still running"}
@@ -762,6 +818,8 @@ TOOLS = [
     ("registers", "CPU registers, the linear PC and, with a map, the function it is in.", {}, []),
     ("read_memory", "Memory as a hex dump. addr: segment:offset in hex (1234:0010), linear (0x12340) "
      "or a name from the map (main, network_open).", {"addr": S, "length": I}, ["addr"]),
+    ("disassemble", "Disassembles 8086/286 code (real mode, Intel syntax; default: at the program counter): linear address, bytes, "
+     "instruction; jumps and calls show the linear address they go to, with the map's name.", {"addr": S, "count": I}, []),
     ("set_register", "Sets a register or a flag (0 or 1) while the CPU stands still. pc takes a linear address or a map name in the code "
      "segment of now.", {"name": {"type": "string", "enum": ["pc", *Session.REGS, *Session.FLAGS]}, "value": S}, ["name", "value"]),
     ("chips", "What is in the chips, with its meaning (JSON): the BIOS's variables of the picture, the CGA's 6845, timer and speaker, the "

@@ -87,6 +87,9 @@ Toolchain only - real programs live in their own project folders and point to th
 
 - `make new` network (2026-12-29): `core/rp_net.h/.c/.mk`; `rp_net.mk` sets NETWORK when a core file includes rp_net.h and rewrites `build/network` when that changes. Test: the workbench's `platform/test/net.c` as core/main.c with `net_server.py`.
 - at_mcp.py `step` over (2026-12-29): `call_length` reads the instruction's bytes (no disassembler here), then a temporary breakpoint behind it.
+- `disassemble` (2026-12-31): tools/x86dis.py, compared with GNU objdump by `python3 tools/x86dis.py` (every opening of two bytes, about 15 s, no output but the count = all the same).
+  86Box stops behind the instruction that hit a watch: `previous()` tries the openings that end at the pc and takes the one whose memory operand is the watched
+  address; in an interrupt that came in between it looks from the return address. 86Box cannot save its state: no freeze. Test: `RWB_INSPECT=investigate_pc tools/itest.sh`.
 
 ## Reference library (local, never in git)
 
