@@ -59,7 +59,7 @@ watcom_env() {
 prereqs() {
     apt_need build-essential git curl unzip mtools cmake ninja-build pkg-config python3 python-is-python3 \
              libsdl3-dev libfreetype-dev libpng-dev libopenal-dev libsndfile1-dev libslirp-dev \
-             libserialport-dev libevdev-dev libxkbcommon-dev
+             libserialport-dev libevdev-dev libxkbcommon-dev python3-venv libmbedtls-dev libssl-dev libexpat1-dev
 }
 
 build_watcom() {  # Open Watcom v2: the C compiler, assembler and linker for 16-bit DOS

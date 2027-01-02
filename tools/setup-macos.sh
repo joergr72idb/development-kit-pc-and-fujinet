@@ -53,7 +53,7 @@ watcom_env() {
 }
 
 prereqs() {
-    brew install cmake ninja pkgconf mtools sdl3 freetype libpng openal-soft libsndfile libslirp libserialport
+    brew install cmake ninja pkgconf mtools sdl3 freetype libpng openal-soft libsndfile libslirp libserialport mbedtls@3 openssl@3
 }
 
 build_watcom() {  # Open Watcom v2: the C compiler, assembler and linker for 16-bit DOS
